@@ -64,6 +64,13 @@ body.dwa .w-radio{top:66px}
 #mapa{position:fixed;z-index:2;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:max(16px,env(safe-area-inset-left,0px));
   width:200px;height:150px;background:var(--panel);pointer-events:none}
 body.dwa #wieza, body.dwa #mapa{display:none}
+body.trzy #wieza{display:block;top:calc(50% + 14px);left:calc(50% + 16px);columns:2;column-gap:0}
+body.trzy #mapa{display:block;left:auto;right:max(16px,env(safe-area-inset-right,0px));width:min(260px,24vw);height:auto;aspect-ratio:4/3}
+body.trzy .w-poz{gap:10px;padding:4px 10px 6px} body.trzy .w-poz .wartosc{font-size:1.25rem}
+body.trzy .w-radio{max-width:88%;width:88%;font-size:.88rem;top:58px}
+body.trzy #zegar{top:calc(50% + 14px)}
+body.trzy #komentarz{top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:calc(50% + 16px);transform:none;max-width:calc(50% - min(260px,24vw) - 48px)}
+.widok{box-shadow:inset 0 0 0 1px #000}
 
 #flaga{position:fixed;z-index:3;top:calc(104px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
   font-family:var(--font-hud);font-weight:800;font-size:1.25rem;letter-spacing:.1em;text-transform:uppercase;
@@ -85,6 +92,7 @@ body.dwa #komentarz{bottom:auto;top:calc(50% + 26px)}
 #powtorka b{font-size:2rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:1;color:#ff4a3d}
 #powtorka span{font-size:1.2rem;font-weight:700}
 #powtorka small{color:var(--przygaszony);font-family:var(--font-tekst)}
+body.film .hud, body.film #widoki, body.film #mapa, body.film #flaga, body.film #komentarz, body.film #powtorka, body.film #swiatla, body.film #dotyk{display:none!important}
 #swiatla{position:fixed;z-index:3;top:42%;left:50%;transform:translate(-50%,-50%);display:flex;gap:10px;
   background:#0b0d10;padding:12px 16px;border-radius:10px}
 body:not(.dwa) #swiatla{top:26%}
@@ -180,6 +188,7 @@ table.wyniki{width:100%;border-collapse:collapse;font-family:var(--font-hud);fon
     <div><h2>Pierwszy tor sezonu</h2><div class="wybor" id="w-tor"></div></div>
     <div><h2 id="n-g1">Twój zespół</h2><div class="zespoly" id="zesp-0"></div><div class="wybor" id="poj-0" style="margin-top:6px"></div></div>
     <div id="blok-g2" hidden><h2>Gracz 2 — klawisze W A S D</h2><div class="zespoly" id="zesp-1"></div><div class="wybor" id="poj-1" style="margin-top:6px"></div></div>
+    <div id="blok-g3" hidden><h2>Gracz 3 — klawisze I J K L</h2><div class="zespoly" id="zesp-2"></div><div class="wybor" id="poj-2" style="margin-top:6px"></div></div>
     <div class="klawisze tylko-klawiatura" id="pomoc"></div>
     <div class="rzad"><button class="przycisk" id="btn-start">Na start</button></div>
   </div>
@@ -222,7 +231,7 @@ const KIEROWCY = ['Wilk','Brandt','Vega','Sokół','Ferro','Lind','Kruk','Monti'
 const TALENT = [.955,.90,.945,.915,.935,.89,.925,.905,.94,.88,.92,.895,.91,.875,.93,.885,.90,.87,.895,.865];
 const hex = c => '#'+c.toString(16).padStart(6,'0');
 const jasny = c => c===0x101114 ? 0x8a8d93 : (c===0x18224d ? 0x4a5fc0 : (c===0x33373d ? 0x7b808a : c));
-const ust = {gracze:1, okr:3, zesp:[0,5], tor:0, poj:['auto','auto']};
+const ust = {gracze:1, okr:3, zesp:[0,5,3], tor:0, poj:['auto','auto','auto']};
 
 /* ---------- tory ---------- */
 const SK = 2.6, px = p => [(p[0]-440)*SK, (p[1]-250)*SK];
@@ -810,23 +819,24 @@ function ustawStawke(){
   auta.length = 0; ludzie.length = 0;
   for(let zi=0; zi<10; zi++) for(let k=0;k<2;k++){
     const z = ZESPOLY[zi];
-    const gracz = k===0 ? (ust.zesp[0]===zi ? 0 : (ust.gracze===2 && ust.zesp[1]===zi ? 1 : -1)) : -1;
-    const typ = ust.zesp[0]===zi ? ust.poj[0] : (ust.gracze===2 && ust.zesp[1]===zi ? ust.poj[1] : TYP_ZESP[zi]);
+    const wlasciciel = ust.zesp.slice(0, ust.gracze).indexOf(zi);      // który gracz jeździ w tym zespole (-1: nikt)
+    const gracz = k===0 ? wlasciciel : -1;
+    const typ = wlasciciel>=0 ? ust.poj[wlasciciel] : TYP_ZESP[zi];
     const b = zbudujPojazd(z, WARIANTY[zi], typ); scene.add(b.grupa);
     const a = Object.assign(b, {box:zi*2+k, zesp:z, kierowca:KIEROWCY[zi*2+k], bazaTalent:TALENT[zi*2+k], kolor:hex(jasny(z.c1)),
       x:0,z:0,kat:0,v:0, idx:0, postep:0, lat:0, h:null});
     if(gracz>=0){
       a.h = {id:gracz, a, klaw:{gaz:0,ham:0,lewo:0,prawo:0}, cam:new THREE.PerspectiveCamera(64,1,.12,2000), kamTryb:0};
       if(a.typN==='auto' || a.typN==='monster'){ const k = kokpit(a.kad, a.m1); a.kier = k.obr; a.kokpitG = k.g; }
-      a.kierowca = ust.gracze===2 ? 'Gracz '+(gracz+1) : 'Ty';
+      a.kierowca = ust.gracze>1 ? 'Gracz '+(gracz+1) : 'Ty';
       ludzie[gracz] = a.h;
     }
-    a.skrot = a.h ? (ust.gracze===2 ? 'G'+(gracz+1) : 'TY') : a.kierowca.slice(0,3).toUpperCase();
+    a.skrot = a.h ? (ust.gracze>1 ? 'G'+(gracz+1) : 'TY') : a.kierowca.slice(0,3).toUpperCase();
     a.id = a.box;
     auta.push(a);
   }
   sezon = {runda:0, tor:ust.tor, pkt:new Array(20).fill(0), przyznane:false};
-  document.body.classList.toggle('dwa', ust.gracze===2);
+  document.body.classList.toggle('dwa', ust.gracze>1); document.body.classList.toggle('trzy', ust.gracze===3);
   document.documentElement.style.setProperty('--akcent', hex(jasny(ZESPOLY[ust.zesp[0]].c1)));
   zbudujTor(TORY[sezon.tor]);
   budujWidoki(); nowyWyscig();
@@ -886,9 +896,11 @@ function budujWidoki(){
   const w = $('widoki'); w.innerHTML = '';
   ludzie.forEach((h,i)=>{
     const d = document.createElement('div'); d.className = 'widok';
-    d.style.top = ust.gracze===2 ? (i*50)+'%' : '0'; d.style.height = ust.gracze===2 ? '50%' : '100%';
+    // 1 gracz: cały ekran; 2: góra i dół; 3: trzy ćwiartki, w czwartej tabela pozycji i mapa
+    const u = ust.gracze===1 ? [0,0,100,100] : (ust.gracze===2 ? [0,i*50,100,50] : [[0,0,50,50],[50,0,50,50],[0,50,50,50]][i]);
+    d.style.left = u[0]+'%'; d.style.right = 'auto'; d.style.top = u[1]+'%'; d.style.width = u[2]+'%'; d.style.height = u[3]+'%';
     d.style.setProperty('--zespol', h.a.kolor);
-    d.innerHTML = `<div class="w-poz">${ust.gracze===2?`<span class="kto">Gracz ${i+1}</span>`:''}
+    d.innerHTML = `<div class="w-poz">${ust.gracze>1?`<span class="kto">Gracz ${i+1}</span>`:''}
         <div><div class="etykieta">Pozycja</div><div class="wartosc"><span data-k="poz">–</span><small>/20</small></div></div>
         <div><div class="etykieta">Okrążenie</div><div class="wartosc"><span data-k="okr">1</span><small>/${ust.okr}</small></div></div>
         <div><div class="etykieta">Najlepsze</div><div class="wartosc" data-k="best">–:––.–</div></div></div>
@@ -985,9 +997,9 @@ function mow(tekst, wazne, kto){
   try{
     if(speechSynthesis.speaking || speechSynthesis.pending){ if(!wazne) return; speechSynthesis.cancel(); }
     const u = new SpeechSynthesisUtterance(tekst.replace(/P(\d+)/g,'pozycja $1'));
-    // kto: 0 i 1 = inżynierowie graczy, 2 = komentator; każdy ma inny głos (lub przynajmniej inną wysokość)
+    // kto: 0, 1 i 2 = inżynierowie graczy, 3 = komentator; każdy ma inny głos (lub przynajmniej inną wysokość)
     u.lang = 'pl-PL'; const g = glosy.length ? glosy[kto%glosy.length] : null; if(g) u.voice = g;
-    u.rate = [1.1,1.16,1.26][kto]; u.pitch = [.62,1.5,1.0][kto];
+    u.rate = [1.1,1.16,.98,1.28][kto]; u.pitch = [.62,1.55,.92,1.15][kto];
     speechSynthesis.speak(u);
   }catch(e){}
 }
@@ -996,12 +1008,12 @@ function radio(h, tekst, wazne){
   h.el.radio.innerHTML = '<b>RADIO · INŻYNIER</b>'; h.el.radio.appendChild(document.createTextNode(tekst));
   h.el.radio.hidden = false; h.tRadio = 5.5;
   pik();
-  mow((ust.gracze===2 ? (h.id?'Gracz dwa. ':'Gracz jeden. ') : '') + tekst, wazne, h.id);
+  mow((ust.gracze>1 ? ['Gracz jeden. ','Gracz dwa. ','Gracz trzy. '][h.id] : '') + tekst, wazne, h.id);
 }
 function radioWszyscy(t){ for(const h of ludzie) if(!h.koniec && !h.a.dnf) radio(h, t); }
 function komentarz(tekst, wazne){
   const e = $('komentarz'); e.innerHTML = '<b>KOMENTATOR</b>'; e.appendChild(document.createTextNode(tekst));
-  e.hidden = false; tKomentarz = 6; mow(tekst, wazne, 2);
+  e.hidden = false; tKomentarz = 6; mow(tekst, wazne, 3);
 }
 const czasSlownie = t => `${Math.floor(t/60)}:${(t%60<10?'0':'')+(t%60).toFixed(1).replace('.',',')}`;
 
@@ -1068,7 +1080,7 @@ function dzwiekStart(){
     const buf = ctx.createBuffer(1, ctx.sampleRate*.6, ctx.sampleRate), d = buf.getChannelData(0);
     for(let i=0;i<d.length;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/d.length,2);
     audio = {ctx, buf, silniki:[]};
-    for(let i=0;i<2;i++){
+    for(let i=0;i<3;i++){
       const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), filtr = ctx.createBiquadFilter(), gain = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       o1.type='sawtooth'; o2.type='square'; filtr.type='lowpass'; gain.gain.value=0;
       o1.connect(filtr); o2.connect(filtr); filtr.connect(gain);
@@ -1090,8 +1102,8 @@ function dzwiekSilniki(){
     const f = 52 + obr*190;
     s.o1.frequency.setTargetAtTime(f, t, .03); s.o2.frequency.setTargetAtTime(f/2, t, .03);
     s.filtr.frequency.setTargetAtTime(380+obr*1700, t, .05);
-    if(s.pan) s.pan.pan.value = ust.gracze===2 ? (i?.35:-.35) : 0;
-    s.gain.gain.setTargetAtTime((.02 + (h.klaw.gaz&&stan==='jazda'?.03:0))*(ust.gracze===2?.8:1), t, .05);
+    if(s.pan) s.pan.pan.value = ust.gracze>1 ? [-.4,.4,0][i] : 0;
+    s.gain.gain.setTargetAtTime((.02 + (h.klaw.gaz&&stan==='jazda'?.03:0))*(ust.gracze>1?.75:1), t, .05);
   });
 }
 function dzwiekHuk(sila){
@@ -1199,7 +1211,7 @@ function naPole(a, pole, okrBaza){
   a.v = 0; a.postep = okrBaza*N + s/DS; a.pit = 0;
   if(a.ekipa) a.ekipa.visible = false;
   if(a.h){
-    Object.assign(a.h, {vx:0,vz:0,skret:0, stronaPit:false, obsl:false, pitT:0, limiter:false, bylLimiter:false, stoi:0, kamKat:a.kat, wstrzas:0});
+    Object.assign(a.h, {wheelie:false, bylWheelie:false, vx:0,vz:0,skret:0, stronaPit:false, obsl:false, pitT:0, limiter:false, bylLimiter:false, stoi:0, kamKat:a.kat, wstrzas:0});
     a.h.klaw.gaz = a.h.klaw.ham = a.h.klaw.lewo = a.h.klaw.prawo = 0;
   }else{ a.s = a.postep*DS; a.off = lat; a.offCel = lat; a.obsl = false; a.postoj = 0; a.zmiana = 2+Math.random()*4; }
 }
@@ -1213,7 +1225,7 @@ function nowyWyscig(){
   const ai = auta.filter(a=>!a.h);
   ai.forEach(a=>{ a.talent = a.bazaTalent + (Math.random()-.5)*.03; });
   ai.sort((a,b)=>b.talent-a.talent);
-  const polaLudzi = ust.gracze===2 ? [9,10] : [9]; let k = 0;
+  const polaLudzi = [9,10,11].slice(0, ust.gracze); let k = 0;
   for(let pole=0; pole<20; pole++){
     const li = polaLudzi.indexOf(pole), a = li>=0 ? ludzie[li].a : ai[k++];
     a.meta = null; a.dnf = false; a.usuniety = false; a.tDnf = 0; a.grupa.visible = true; a.kozl = null; a.y = 0; a.vy = 0; a.lot = false; a.naRampie = 0;
@@ -1335,20 +1347,22 @@ function startPowtorki(){
   powtCam.position.set(P[i].x+NR[i].x*strona*(POL-2.5), 3.8, P[i].z+NR[i].z*strona*(POL-2.5));
   powt = {f:Math.max(0, nagranie.length-150), cel:f};
   for(const c of odlamki) c.m.visible = false; for(const c of czastki) c.m.visible = false;
-  flaga('czerwona'); flagaEl.textContent = 'Czerwona flaga · wyścig wstrzymany';
-  const kto = lista.map(a=>a.kierowca==='Ty' ? 'Ty' : a.kierowca).filter((x,j,t)=>t.indexOf(x)===j);
-  $('powt-opis').textContent = (kto.length>1 ? 'Kraksa: ' : 'Wypadek: ') + kto.join(', ');
-  $('powtorka').hidden = false;
-  komentarz((lista.length>1 ? 'Czerwona flaga! Potężna kraksa, ' + kto.join(' i ') + '!' : 'Czerwona flaga! ' + kto[0] + ' rozbity!') + ' Zobaczmy to jeszcze raz na powtórce.', true);
+  // powtórka leci jak film: cały ekran, bez podziału i bez żadnych napisów ani głosów
+  document.body.classList.add('film');
+  try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
+  const kto = lista.map(a=>a.kierowca).filter((x,j,t)=>t.indexOf(x)===j);
+  powt.opis = (lista.length>1 ? 'Czerwona flaga po kraksie: ' + kto.join(' i ') + '.' : 'Czerwona flaga, rozbity: ' + kto[0] + '.');
 }
 function koniecPowtorki(){
   if(nagranie.length) odtworzKlatke(nagranie[nagranie.length-1]);
   for(const c of odlamki) c.m.visible = true; for(const c of czastki) c.m.visible = true;
+  const opis = powt ? powt.opis : '';
+  document.body.classList.remove('film');
   powt = null; $('powtorka').hidden = true; flagaEl.hidden = true;
   if(ludzie.every(h=>h.koniec)){ stan = 'jazda'; wynikiZa = -1; wyniki(); return; }
   stan = 'odliczanie'; tOdl = 0; tLampa = .4; tZgasz = 5*.4 + .5 + Math.random()*.7;
   for(const l of lampy) l.classList.remove('pali'); $('swiatla').hidden = false;
-  komentarz('Wraki zostają na torze. Wszyscy ruszają z miejsc, w których stanęli!', true);
+  komentarz((opis ? opis+' ' : '') + 'Wraki zostają na torze, wszyscy ruszają z miejsc, w których stanęli!', true);
   for(const h of ludzie) if(!h.koniec) radio(h, 'Ruszamy z miejsca. Uważaj na wraki i odłamki.');
 }
 function czerwonaFlaga(){}
@@ -1387,6 +1401,7 @@ function odbicie(a, h, s, wb){
   const t = T[a.idx], kt = Math.atan2(t.z,t.x) + ((Math.cos(a.kat)*t.x+Math.sin(a.kat)*t.z)<0?Math.PI:0);
   let d = kt-a.kat; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI;
   a.kat += d*Math.min(1, vn*.02+.02);
+  h.wheelie = false;
 }
 function ruchGracza(a, dt){
   const h = a.h, T = a.typ;
@@ -1401,6 +1416,7 @@ function ruchGracza(a, dt){
   }
   const jedzie = stan==='jazda' && !h.koniec;
   const gaz = jedzie&&!a.lot?h.klaw.gaz:0, ham = jedzie&&!a.lot?h.klaw.ham:0;
+  if(h.wheelie && (!gaz || ham || a.dnf)) h.wheelie = false;
   const kier = jedzie ? (h.klaw.prawo-h.klaw.lewo) : 0;
   h.skret += (kier-h.skret)*Math.min(1, dt*(kier===0?10:6.5));
 
@@ -1438,7 +1454,7 @@ function ruchGracza(a, dt){
   const av = Math.abs(vf);
   // gaz w zakręcie zrywa przyczepność tylnych kół: auto idzie bokiem
   const drift = (gaz && vf>9 ? 1 : 0) * Math.max(0,(Math.abs(h.skret)-.5)/.5) * Math.max(0, Math.min(1,(54-av)/20)) * T.drift;
-  const tempo = Math.min(av/4,1) * Math.min(2.2, aBok(av)*T.grip*przOpon*przAero/Math.max(av,1)) * (1+.45*drift) * (a.lot?.1:1);
+  const tempo = Math.min(av/4,1) * Math.min(2.2, aBok(av)*T.grip*przOpon*przAero/Math.max(av,1)) * (1+.45*drift) * (a.lot?.1:1) * (h.wheelie?.3:1);     // na tylnym kole prawie nie da się skręcać
   a.kat += (h.skret*tempo + (a.sciaga||0)*Math.min(av/30,1))*dt*(vf<0?-1:1);
   vl *= Math.exp(-(7.2*przOpon*przAero*(1-.8*drift))*(a.lot?0:1)*dt);
   if(jedzie && Math.abs(vl)>2.6 && av>8){ slad(a, Math.cos(a.kat), Math.sin(a.kat)); if(Math.random()<dt*22) dym(a.x-Math.cos(a.kat)*1.4, a.z-Math.sin(a.kat)*1.4, 0xd4d4d4); }
@@ -1667,7 +1683,7 @@ function wyniki(){
   kol.forEach((a,i)=>{ if(!a.dnf && i<10) zdobyte[a.id] = PUNKTY[i]; });
   if(!sezon.przyznane){ sezon.przyznane = true; zdobyte.forEach((p,i)=>sezon.pkt[i]+=p); }
   const ost = sezon.runda >= TORY.length-1;
-  $('meta-tytul').innerHTML = `${torDef.nazwa} <span>${ust.gracze===2 ? 'wyniki' : (h0.a.dnf ? 'DNF' : 'P'+m)}</span>`;
+  $('meta-tytul').innerHTML = `${torDef.nazwa} <span>${ust.gracze>1 ? 'wyniki' : (h0.a.dnf ? 'DNF' : 'P'+m)}</span>`;
   $('meta-glowa').innerHTML = '<tr><th></th><th>Kierowca</th><th>Czas</th><th>Pkt</th><th>Sezon</th></tr>';
   $('meta-wyniki').innerHTML = wiersze(kol, {poz:(a,i)=>a.dnf?'–':i+1,
     reszta:a=>`<td>${a.dnf?'nie ukończył':(a.meta!==null?fmt(a.meta):'+')}</td><td>${zdobyte[a.id]?'+'+zdobyte[a.id]:''}</td><td>${sezon.pkt[a.id]}</td>`});
@@ -1797,6 +1813,9 @@ function klatka(t){
       let om = a.kat-(a.katP==null?a.kat:a.katP); while(om>Math.PI)om-=2*Math.PI; while(om<-Math.PI)om+=2*Math.PI;
       const cel = Math.max(-.8, Math.min(.8, om/Math.max(dt,.001)*Math.abs(a.v)/13));
       a.kad.rotation.x += (cel-a.kad.rotation.x)*.12;
+      const wh = a.h && a.h.wheelie ? .85 : 0;       // wheelie: przód w górę, obrót wokół tylnego koła
+      a.kad.rotation.z += (wh-a.kad.rotation.z)*.1;
+      a.grupa.position.y += Math.sin(Math.max(0,a.kad.rotation.z))*.78;
     }else if(a.h){
       const prz = a.h.skret*Math.min(1,Math.abs(a.v)/40)*(a.typN==='monster'?.09:.05), poch = a.lot ? .12 : (a.hamuje && a.v>6 ? -.014 : (a.h.klaw.gaz ? .01 : 0));
       const kul = a.bezKola>=0 ? (a.kola[a.bezKola].piasta.position.z>0 ? .045 : -.045) : 0;
@@ -1816,34 +1835,46 @@ function klatka(t){
     rysuj(menuCam, 0,0,W,H, p);
   }else{
     for(const h of ludzie) kamera(h, dt);
-    if(ludzie.length===2){ const h2 = Math.floor(H/2); rysuj(ludzie[0].cam, 0,H-h2,W,h2, ludzie[0].a, zWnetrza(ludzie[0])); rysuj(ludzie[1].cam, 0,0,W,H-h2, ludzie[1].a, zWnetrza(ludzie[1])); }
-    else rysuj(ludzie[0].cam, 0,0,W,H, ludzie[0].a, zWnetrza(ludzie[0]));
+    const h2 = Math.floor(H/2), w2 = Math.floor(W/2);
+    const pola = ludzie.length===1 ? [[0,0,W,H]] : (ludzie.length===2 ? [[0,H-h2,W,h2],[0,0,W,H-h2]] : [[0,H-h2,w2,h2],[w2,H-h2,W-w2,h2],[0,0,w2,H-h2]]);
+    ludzie.forEach((h,i)=>rysuj(h.cam, pola[i][0],pola[i][1],pola[i][2],pola[i][3], h.a, zWnetrza(h)));
   }
   dzwiekSilniki();
   hudT += dt; if(hudT>.07){ hudT=0; hud(); }
   wiezaT += dt; if(wiezaT>.3){ wiezaT=0; wieza(); }
-  if(ludzie.length===1) rysujMape();
+  if(ludzie.length!==2) rysujMape();
 }
 
 /* ---------- sterowanie ---------- */
 const STRZALKI = {ArrowUp:'gaz',ArrowDown:'ham',ArrowLeft:'lewo',ArrowRight:'prawo'};
 const WSAD = {KeyW:'gaz',KeyS:'ham',KeyA:'lewo',KeyD:'prawo'};
+const IJKL = {KeyI:'gaz',KeyK:'ham',KeyJ:'lewo',KeyL:'prawo'};
 function klawisz(e, w){
   if(stan==='menu') return;
   let h = null, k = STRZALKI[e.code];
   if(k) h = ludzie[0];
-  else if((k = WSAD[e.code])) h = ludzie[ust.gracze===2?1:0];
+  else if((k = WSAD[e.code])) h = ludzie[ust.gracze>1?1:0];
+  else if((k = IJKL[e.code]) && ust.gracze===3) h = ludzie[2];
   else if(e.code==='Space' && ust.gracze===1){ k='ham'; h=ludzie[0]; }
-  if(h){ h.klaw[k] = w; e.preventDefault(); }
+  if(h){
+    if(k==='gaz' && !e.repeat){
+      if(w){ const t = performance.now(); if(t-(h.tGaz||0)<340 && h.a.typN==='motor' && stan==='jazda' && !h.a.dnf){ h.wheelie = true; if(!h.bylWheelie){ h.bylWheelie = true; komentarz('Co za popis! Motor idzie na tylne koło!'); } } h.tGaz = t; }
+      else h.wheelie = false;
+    }
+    h.klaw[k] = w; e.preventDefault();
+  }
 }
 window.addEventListener('keydown', e=>{
   klawisz(e,1);
   if(e.repeat) return;
   if(stan==='jazda'){
-    if(e.code==='KeyR') powrotNaTor(ludzie[ust.gracze===2?1:0].a);
-    if(e.code==='KeyP' && ust.gracze===2) powrotNaTor(ludzie[0].a);
-    if(e.code==='KeyC') ludzie[ust.gracze===2?1:0].kamTryb ^= 1;
-    if(e.code==='KeyK' && ust.gracze===2) ludzie[0].kamTryb ^= 1;
+    const wielu = ust.gracze>1;
+    if(e.code==='KeyR') powrotNaTor(ludzie[wielu?1:0].a);
+    if(e.code==='KeyC') ludzie[wielu?1:0].kamTryb ^= 1;
+    if(wielu && e.code==='Period') powrotNaTor(ludzie[0].a);
+    if(wielu && e.code==='Slash'){ ludzie[0].kamTryb ^= 1; e.preventDefault(); }
+    if(ust.gracze===3 && e.code==='KeyP') powrotNaTor(ludzie[2].a);
+    if(ust.gracze===3 && e.code==='KeyO') ludzie[2].kamTryb ^= 1;
   }
   if(e.code==='KeyM'){ wyciszony = !wyciszony; if(wyciszony && 'speechSynthesis' in window) speechSynthesis.cancel(); }
   if(e.code==='KeyG'){ cienie = !cienie; slonce.castShadow = cienie; for(const a of auta) a.cien.visible = !cienie; }
@@ -1890,19 +1921,21 @@ function przyciski(kont, lista, biezacy, klik){
 }
 const listaZesp = ZESPOLY.map((z,i)=>[i, z.nazwa, `linear-gradient(135deg,${hex(z.c1)} 0 62%,${hex(z.c2)} 62%)`]);
 function odswiezMenu(){
-  przyciski($('w-gracze'), [[1,'1 gracz'],[2,'2 graczy']], ()=>ust.gracze, v=>{ ust.gracze=v; });
+  przyciski($('w-gracze'), [[1,'1 gracz'],[2,'2 graczy'],[3,'3 graczy']], ()=>ust.gracze, v=>{ ust.gracze=v; });
   przyciski($('w-okr'), [[3,'3'],[6,'6'],[7,'7']], ()=>ust.okr, v=>{ ust.okr=v; });
   przyciski($('w-tor'), TORY.map((t,i)=>[i,t.nazwa]), ()=>ust.tor, v=>{ ust.tor=v; });
-  przyciski($('zesp-0'), listaZesp, ()=>ust.zesp[0], v=>{ if(v===ust.zesp[1]) ust.zesp[1]=ust.zesp[0]; ust.zesp[0]=v; });
-  przyciski($('zesp-1'), listaZesp, ()=>ust.zesp[1], v=>{ if(v===ust.zesp[0]) ust.zesp[0]=ust.zesp[1]; ust.zesp[1]=v; });
+  // każdy gracz ma inny zespół: wybór zajętego zamienia zespoły miejscami
+  for(let g=0;g<3;g++) przyciski($('zesp-'+g), listaZesp, ()=>ust.zesp[g], v=>{ const j = ust.zesp.indexOf(v); if(j>=0 && j!==g) ust.zesp[j] = ust.zesp[g]; ust.zesp[g] = v; });
   const listaPoj = Object.keys(TYPY).map(k=>[k, TYPY[k].nazwa]);
   przyciski($('poj-0'), listaPoj, ()=>ust.poj[0], v=>{ ust.poj[0]=v; });
   przyciski($('poj-1'), listaPoj, ()=>ust.poj[1], v=>{ ust.poj[1]=v; });
-  $('blok-g2').hidden = ust.gracze!==2;
-  $('n-g1').textContent = ust.gracze===2 ? 'Gracz 1 — strzałki' : 'Twój zespół';
-  $('pomoc').innerHTML = (ust.gracze===2
-    ? '<span>Gracz 1: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> kamera <kbd>K</kbd> na tor <kbd>P</kbd></span><span>Gracz 2: <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> kamera <kbd>C</kbd> na tor <kbd>R</kbd></span>'
-    : '<span><kbd>↑</kbd> gaz</span><span><kbd>↓</kbd> hamulec / wsteczny</span><span><kbd>←</kbd><kbd>→</kbd> skręt</span><span><kbd>C</kbd> kamera z wnętrza</span><span><kbd>R</kbd> na tor</span>')
+  przyciski($('poj-2'), listaPoj, ()=>ust.poj[2], v=>{ ust.poj[2]=v; });
+  $('blok-g2').hidden = ust.gracze<2; $('blok-g3').hidden = ust.gracze<3;
+  $('n-g1').textContent = ust.gracze>1 ? 'Gracz 1 — strzałki' : 'Twój zespół';
+  $('pomoc').innerHTML = (ust.gracze>1
+    ? '<span>Gracz 1: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> kamera <kbd>/</kbd> na tor <kbd>.</kbd></span><span>Gracz 2: <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> kamera <kbd>C</kbd> na tor <kbd>R</kbd></span>'
+      + '<span>Motor: dwa szybkie naciśnięcia gazu = jazda na tylnym kole</span>' + (ust.gracze===3 ? '<span>Gracz 3: <kbd>I</kbd><kbd>K</kbd><kbd>J</kbd><kbd>L</kbd> kamera <kbd>O</kbd> na tor <kbd>P</kbd></span>' : '')
+    : '<span><kbd>↑</kbd> gaz</span><span><kbd>↓</kbd> hamulec / wsteczny</span><span><kbd>←</kbd><kbd>→</kbd> skręt</span><span><kbd>C</kbd> kamera z wnętrza</span><span><kbd>R</kbd> na tor</span><span>Motor: dwa szybkie naciśnięcia gazu = jazda na tylnym kole</span>')
     + '<span><kbd>M</kbd> dźwięk i głosy</span><span><kbd>G</kbd> cienie (wyłącz, jeśli gra się tnie)</span>';
   ustawStawke();
 }
