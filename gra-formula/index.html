@@ -80,6 +80,11 @@ body.dwa #komentarz{bottom:auto;top:calc(50% + 26px)}
 #przerwa strong{font-size:clamp(2.4rem,9vw,4.4rem);font-weight:800;color:#ff3b30;line-height:1;text-transform:uppercase}
 #przerwa span{font-family:var(--font-tekst);color:var(--przygaszony);font-size:1.05rem}
 
+#powtorka{position:fixed;z-index:3;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(178px + env(safe-area-inset-bottom,0px));font-family:var(--font-hud);
+  background:var(--panel);border-left:5px solid #e0241c;padding:8px 18px 10px;display:flex;flex-direction:column;gap:2px;pointer-events:none}
+#powtorka b{font-size:2rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:1;color:#ff4a3d}
+#powtorka span{font-size:1.2rem;font-weight:700}
+#powtorka small{color:var(--przygaszony);font-family:var(--font-tekst)}
 #swiatla{position:fixed;z-index:3;top:42%;left:50%;transform:translate(-50%,-50%);display:flex;gap:10px;
   background:#0b0d10;padding:12px 16px;border-radius:10px}
 body:not(.dwa) #swiatla{top:26%}
@@ -155,6 +160,7 @@ table.wyniki{width:100%;border-collapse:collapse;font-family:var(--font-hud);fon
 <canvas id="mapa" width="400" height="300"></canvas>
 <div id="flaga" hidden></div>
 <div id="komentarz" hidden></div>
+<div id="powtorka" hidden><b>Powtórka</b><span id="powt-opis"></span><small>Enter — pomiń</small></div>
 <div id="swiatla" hidden><i></i><i></i><i></i><i></i><i></i></div>
 <div id="przerwa" hidden><strong>Czerwona flaga</strong><span>Wyścig przerwany. Porządkowi sprzątają tor, mechanicy naprawiają auta. Restart z pól startowych.</span></div>
 
@@ -166,14 +172,14 @@ table.wyniki{width:100%;border-collapse:collapse;font-family:var(--font-hud);fon
 <div class="zaslona" id="ekran-start">
   <div class="karta">
     <h1>Grand Prix <span>Zatoki</span></h1>
-    <p>Sezon na czterech torach, dwadzieścia samochodów, start ze środka stawki. Każdy zespół ma inne auto. Gaz w zakręcie puszcza auto bokiem. Boks jest po prawej stronie przed linią startu.</p>
+    <p>Sezon na czterech torach ze skoczniami. Wybierz samochód, formułę, motor albo monster trucka. Po każdej kraksie wyścig staje, leci powtórka, a wraki zostają na torze. Boks jest po prawej stronie przed linią startu.</p>
     <div class="rzad">
       <div><h2>Gracze</h2><div class="wybor" id="w-gracze"></div></div>
       <div><h2>Okrążenia</h2><div class="wybor" id="w-okr"></div></div>
     </div>
     <div><h2>Pierwszy tor sezonu</h2><div class="wybor" id="w-tor"></div></div>
-    <div><h2 id="n-g1">Twój zespół</h2><div class="zespoly" id="zesp-0"></div></div>
-    <div id="blok-g2" hidden><h2>Gracz 2 — klawisze W A S D</h2><div class="zespoly" id="zesp-1"></div></div>
+    <div><h2 id="n-g1">Twój zespół</h2><div class="zespoly" id="zesp-0"></div><div class="wybor" id="poj-0" style="margin-top:6px"></div></div>
+    <div id="blok-g2" hidden><h2>Gracz 2 — klawisze W A S D</h2><div class="zespoly" id="zesp-1"></div><div class="wybor" id="poj-1" style="margin-top:6px"></div></div>
     <div class="klawisze tylko-klawiatura" id="pomoc"></div>
     <div class="rzad"><button class="przycisk" id="btn-start">Na start</button></div>
   </div>
@@ -216,35 +222,40 @@ const KIEROWCY = ['Wilk','Brandt','Vega','Sokół','Ferro','Lind','Kruk','Monti'
 const TALENT = [.955,.90,.945,.915,.935,.89,.925,.905,.94,.88,.92,.895,.91,.875,.93,.885,.90,.87,.895,.865];
 const hex = c => '#'+c.toString(16).padStart(6,'0');
 const jasny = c => c===0x101114 ? 0x8a8d93 : (c===0x18224d ? 0x4a5fc0 : (c===0x33373d ? 0x7b808a : c));
-const ust = {gracze:1, okr:3, zesp:[0,5], tor:0};
+const ust = {gracze:1, okr:3, zesp:[0,5], tor:0, poj:['auto','auto']};
 
 /* ---------- tory ---------- */
 const SK = 2.6, px = p => [(p[0]-440)*SK, (p[1]-250)*SK];
 const TORY = [
-  {nazwa:'Zatoka', motyw:'miasto',
-   pkt:[[205,205],[250,165],[285,140],[298,134],[312,142],[360,165],[420,195],[470,213],[530,243],[552,200],[560,180],
-    [600,165],[645,155],[668,152],[660,180],[650,205],[657,217],[670,207],[680,190],[697,184],[713,193],[706,208],[680,228],
-    [640,247],[580,272],[520,272],[470,258],[435,245],[422,247],[412,238],[400,225],[370,205],[335,185],[310,172],[290,180],
-    [268,198],[262,212],[258,235],[240,262],[222,280],[208,283],[203,300],[205,325],[207,345],[203,358],[185,360],[165,353],
-    [160,340],[170,310],[185,265],[195,230]].map(px),
-   tunel:[[690,222],[545,275]].map(px),
-   morze:[[262,338],[420,294],[600,314],[760,234],[1500,234],[1500,1300],[262,1300]].map(px)},
-  {nazwa:'Leśny Ring', motyw:'las',
-   pkt:[[0,-300],[300,-300],[480,-260],[540,-150],[470,-40],[330,-10],[250,60],[300,170],[430,230],[470,340],[380,430],[200,420],
-    [80,330],[-40,300],[-150,360],[-300,400],[-450,330],[-480,180],[-380,90],[-250,40],[-230,-70],[-350,-130],[-480,-180],[-450,-270],[-300,-300]]},
-  {nazwa:'Pustynny Tor', motyw:'pustynia',
-   pkt:[[0,350],[300,350],[520,330],[600,230],[540,130],[400,110],[300,40],[380,-60],[520,-100],[560,-220],[470,-320],[300,-330],
-    [180,-250],[60,-180],[-80,-240],[-200,-330],[-380,-320],[-470,-200],[-400,-80],[-250,-40],[-180,60],[-280,150],[-450,170],[-520,270],[-420,350],[-250,350]]},
-  {nazwa:'Tor Parkowy', motyw:'park',
-   pkt:[[0,-250],[250,-250],[400,-200],[430,-80],[330,0],[200,-40],[100,20],[120,140],[250,190],[400,170],[480,260],[420,370],[250,380],
-    [100,300],[-50,340],[-200,380],[-350,320],[-380,180],[-280,100],[-300,-20],[-420,-80],[-440,-200],[-330,-250],[-200,-250]]}
+  {nazwa:'Port', motyw:'miasto',
+   pkt:[[0,-320],[280,-320],[430,-290],[500,-190],[470,-80],[360,-40],[330,60],[420,130],[520,200],[500,320],[380,380],[220,340],[140,250],
+    [40,260],[-40,350],[-180,390],[-330,340],[-380,220],[-300,130],[-180,90],[-160,-20],[-260,-90],[-400,-120],[-460,-220],[-400,-310],[-250,-320]],
+   morze:[[-900,470],[900,470],[900,1500],[-900,1500]]},
+  {nazwa:'Kanion', motyw:'pustynia',
+   pkt:[[0,400],[320,400],[520,360],[600,240],[520,140],[380,160],[280,80],[330,-40],[470,-90],[540,-210],[450,-330],[280,-300],[200,-180],
+    [90,-120],[-30,-200],[-60,-330],[-200,-400],[-360,-340],[-380,-200],[-280,-100],[-330,20],[-470,80],[-540,200],[-480,340],[-320,400],[-160,400]]},
+  {nazwa:'Alpejski', motyw:'snieg',
+   pkt:[[0,-280],[260,-280],[420,-230],[450,-110],[350,-50],[240,-100],[140,-40],[160,80],[280,120],[420,90],[520,170],[500,300],[380,370],
+    [240,330],[150,400],[0,430],[-150,380],[-200,260],[-120,160],[-180,60],[-320,60],[-400,160],[-500,120],[-520,-20],[-440,-140],[-460,-240],[-340,-290],[-180,-280]]},
+  {nazwa:'Stadion', motyw:'park',
+   pkt:[[0,-220],[240,-220],[380,-170],[430,-50],[380,70],[260,110],[200,200],[260,300],[200,390],[60,400],[-40,320],[-20,210],[-120,140],
+    [-240,190],[-300,300],[-420,290],[-470,170],[-420,50],[-300,0],[-290,-110],[-400,-160],[-380,-230],[-200,-220]]}
 ];
 const MOTYWY = {
-  miasto:  {ziemia:'#8d8a82', domy:560, drzewa:0,   skaly:0},
-  las:     {ziemia:'#4d7a34', domy:0,   drzewa:1100, skaly:0},
-  pustynia:{ziemia:'#c7a468', domy:0,   drzewa:0,   skaly:320},
-  park:    {ziemia:'#5d8a3a', domy:110, drzewa:520, skaly:0}
+  miasto:  {ziemia:'#8d8a82', domy:520, drzewa:0,   skaly:0},
+  pustynia:{ziemia:'#c7a468', domy:0,   drzewa:0,   skaly:340},
+  snieg:   {ziemia:'#e9eef2', domy:0,   drzewa:950, skaly:60},
+  park:    {ziemia:'#5d8a3a', domy:120, drzewa:520, skaly:0}
 };
+// rodzaje pojazdów: wymiary do zderzeń i mnożniki fizyki
+const TYPY = {
+  auto:   {nazwa:'Samochód',      dl:4.95, sz:2.1, moc:1,    grip:1,    ham:1,   opor:1,   wytrz:1,   drift:1,   skok:1,   ai:1,    wys:1.25, kam:[-.62,1.06,-.34]},
+  formula:{nazwa:'Formuła',       dl:5.3,  sz:1.95,moc:1.25, grip:1.4,  ham:1.45,opor:.9,  wytrz:.7,  drift:.3,  skok:.9,  ai:1.03, wys:.95,  kam:[-.2,1.02,0]},
+  motor:  {nazwa:'Motor',         dl:2.3,  sz:.95, moc:1.2,  grip:.94,  ham:.9,  opor:1.05,wytrz:.55, drift:.55, skok:1.15,ai:1,    wys:.6,   kam:[-.15,1.45,0]},
+  monster:{nazwa:'Monster truck', dl:5.2,  sz:2.8, moc:.9,   grip:.86,  ham:.85, opor:2.1, wytrz:2.6, drift:1.2, skok:1.8, ai:.95,  wys:2.3,  kam:[-.62,2.06,-.34]}
+};
+const TYP_ZESP = ['auto','formula','auto','monster','auto','motor','formula','auto','motor','monster'];
+const RL = 10, RH = 1.3;                  // skocznia: długość i wysokość
 
 /* ---------- renderer i scena ---------- */
 const canvas = $('scena');
@@ -292,6 +303,8 @@ const rel = i => { let r=i%N; if(r<0) r+=N; return r>N/2 ? r-N : r; };
 function szerPit(r){ if(r<=PZ0||r>=PZ1) return 0; return PITW*Math.min(1,(r-PZ0)/TAP,(PZ1-r)/TAP); }
 const latPrawa = i => POL + szerPit(rel(i));
 const boxR = b => -100 + b*8.5;           // stanowisko bolidu w alei
+let SKOCZNIE = [];
+function wysRampy(idx){ for(const r of SKOCZNIE){ const d = ((idx-r.i0)%N+N)%N; if(d<=r.n) return RH*d/r.n; } return 0; }
 const wTunelu = i => { i=((i%N)+N)%N; return i>=TUN0 && i<=TUN1; };
 function probkaPrzy(q){ let b=0,bd=1e9; for(let i=0;i<N;i++){ const d=(P[i].x-q[0])**2+(P[i].z-q[1])**2; if(d<bd){bd=d;b=i;} } return b; }
 function wWielokacie(W,x,y){ let w=false; for(let i=0,j=W.length-1;i<W.length;j=i++){ const a=W[i],b=W[j];
@@ -528,6 +541,26 @@ function zbudujTor(def){
     }
     skaly.count=n; dodaj(skaly,true);
   }
+  // skocznie na najprostszych odcinkach, z dala od alei serwisowej
+  SKOCZNIE = [];
+  const kandS = [];
+  for(let i=0;i<N;i+=20){ const r=rel(i); if(r>PZ0-160 && r<PZ1+320) continue; if(wTunelu(i)||wTunelu(i+120)) continue;
+    let mx=0; for(let k=-80;k<=230;k+=10) mx=Math.max(mx,KRZ[((i+k)%N+N)%N]); kandS.push([mx,i]); }
+  kandS.sort((a,b)=>a[0]-b[0]);
+  for(const [mx,i] of kandS){ if(SKOCZNIE.length>=2 || mx>.006) break;
+    if(SKOCZNIE.every(q=>{ let d=Math.abs(q.i0-i); d=Math.min(d,N-d); return d>N/6; })) SKOCZNIE.push({i0:i, n:Math.max(4,Math.round(RL/DS))}); }
+  for(const q of SKOCZNIE){
+    const pos=[], col=[], L=POL-.6;
+    const pt = (k,l,y) => { const j=(q.i0+k)%N; return [P[j].x+NR[j].x*l, y, P[j].z+NR[j].z*l]; };
+    const tr = (a,b,c,k) => { pos.push(...a,...b,...c); const z = k%2 ? [.95,.78,.1] : [.14,.14,.15]; col.push(...z,...z,...z); };
+    for(let k=0;k<q.n;k++){ const y0=RH*k/q.n, y1=RH*(k+1)/q.n;
+      tr(pt(k,-L,y0),pt(k,L,y0),pt(k+1,L,y1),k); tr(pt(k,-L,y0),pt(k+1,L,y1),pt(k+1,-L,y1),k);
+      for(const l of [-L,L]){ tr(pt(k,l,0),pt(k+1,l,0),pt(k+1,l,y1),1); tr(pt(k,l,0),pt(k+1,l,y1),pt(k,l,y0),1); } }
+    tr(pt(q.n,-L,0),pt(q.n,L,0),pt(q.n,L,RH),0); tr(pt(q.n,-L,0),pt(q.n,L,RH),pt(q.n,-L,RH),0);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals();
+    dodaj(new THREE.Mesh(g, matBanda), true);
+  }
   mapaTlo = null;
   $('h-tor').textContent = def.nazwa;
 }
@@ -652,6 +685,83 @@ function zbudujBolid(zesp, W){
   const cien = new THREE.Mesh(cienGeo,cienMat); cien.rotation.x=-Math.PI/2; cien.position.set(0,.05,0); cien.renderOrder=-1; cien.visible=!cienie; gr.add(cien);
   return {grupa:gr, kad, nadw, pw, tw, kola, m1, cien, stopMat, war:W};
 }
+// formuła i motor zbudowane z brył, scalone w kilka siatek
+let SZ_FORM = null, SZ_MOTOR = null;
+function szablony(){
+  const geoFelga = new THREE.CylinderGeometry(.215,.215,1.02,14).rotateX(Math.PI/2), geoPasek = new THREE.TorusGeometry(.275,.018,4,24);
+  const geoKask = new THREE.SphereGeometry(.185,14,10), geoHalo = new THREE.TorusGeometry(.33,.032,6,16,Math.PI).rotateX(Math.PI/2).rotateY(-Math.PI/2);
+  const kolo = (sz, r) => { const k = Zbior(), f = r/.34;
+    k.daj('opona', geoOpona, 0,0,0, f,f,sz); k.daj('felga', geoFelga, 0,0,0, f,f,sz);
+    for(let i=0;i<3;i++) k.pudlo('kar', .4*f,.05,sz*1.04, 0,0,0, i*Math.PI/3);
+    for(const b of [-1,1]) k.daj('pasek', geoPasek, 0,0,b*sz*.505, f,f,1);
+    return k.wynik(); };
+  { const kad = Zbior(), pw = Zbior(), tw = Zbior();
+    kad.daj('kar', klin(3.9, 1.0,.06, 1.5,.06), -.35,.09,0);
+    kad.daj('m1', klin(2.1, .2,.14, .56,.42), 2.25,.2,0); kad.daj('m1', klin(1.5, .56,.42, .72,.52), .45,.2,0); kad.daj('m1', klin(2.5, .62,.62, .16,.3), -1.55,.2,0);
+    kad.pudlo('m2', 1.5,.3,.04, -1.9,.86,0); kad.pudlo('m2', .5,.26,.3, -.42,.95,0);
+    for(const s of [-1,1]){ kad.daj('m1', klin(2.3, .62,.46, .28,.2), -.75,.14,s*.62); kad.pudlo('m2', 1.6,.04,.3, -.5,.585,s*.62);
+      kad.pudlo('kar', .06,.3,.5, .42,.36,s*.62); kad.pudlo('kar', .5,.34,.04, .95,.3,s*.78); kad.pudlo('m1', .16,.1,.22, .62,.82,s*.56); kad.pudlo('kar', .3,.14,.16, .34,.7,s*.2); }
+    kad.pudlo('kar', .8,.06,.44, .45,.7,0); kad.daj('m2', geoKask, .3,.86,0); kad.pudlo('wiz', .1,.08,.26, .44,.88,0);
+    kad.daj('kar', geoHalo, .4,.95,0); kad.pudlo('kar', .05,.28,.05, .74,.81,0); kad.pudlo('kar', .5,.2,1.1, -2.6,.2,0); kad.pudlo('stop', .06,.12,.12, -2.95,.34,0);
+    for(const x of [1.9,-1.75]) for(const s of [-1,1]){ kad.pudlo('kar', .05,.03,.56, x+.16,.42,s*.48); kad.pudlo('kar', .05,.03,.56, x-.16,.3,s*.48); }
+    pw.pudlo('m2', .5,.04,1.95, 3.12,.09,0); pw.pudlo('m1', .3,.04,1.95, 2.95,.17,0); pw.pudlo('m2', .2,.04,1.95, 2.84,.25,0);
+    for(const s of [-1,1]) pw.pudlo('m1', .62,.24,.04, 3.05,.18,s*.97);
+    tw.pudlo('m2', .42,.05,1.42, -2.72,1.0,0); tw.pudlo('m1', .26,.05,1.42, -2.98,1.08,0); tw.pudlo('kar', .34,.05,1.2, -2.7,.5,0); tw.pudlo('kar', .1,.5,.1, -2.55,.7,0);
+    for(const s of [-1,1]) tw.pudlo('m1', .66,.66,.05, -2.8,.8,s*.72);
+    SZ_FORM = {kad:kad.wynik(), pw:pw.wynik(), tw:tw.wynik(), kola:[[1.9,.36,.82,kolo(.37,.36),.37,.36],[1.9,.36,-.82,kolo(.37,.36),.37,.36],[-1.75,.36,.82,kolo(.46,.36),.46,.36],[-1.75,.36,-.82,kolo(.46,.36),.46,.36]]};
+  }
+  { const kad = Zbior(), pw = Zbior(), tw = Zbior();
+    kad.pudlo('kar', 1.25,.16,.2, 0,.56,0); kad.pudlo('alu', .5,.38,.3, .02,.42,0);            // rama i silnik
+    kad.daj('m1', klin(.62, .3,.2, .36,.3), .16,.72,0);                                        // bak
+    kad.pudlo('kar', .6,.09,.3, -.45,.82,0);                                                   // siedzenie
+    kad.pudlo('m2', .34,.62,.4, -.22,1.14,0, -.75);                                            // tułów pochylony do przodu
+    kad.daj('kask', geoKask, .22,1.46,0); kad.pudlo('wiz', .09,.08,.24, .36,1.47,0);
+    for(const s of [-1,1]){ kad.pudlo('m2', .56,.1,.1, .34,1.14,s*.24, -.35); kad.pudlo('m2', .5,.15,.15, -.2,.72,s*.26, .5); kad.pudlo('kar', .26,.1,.12, .0,.42,s*.3); }
+    pw.daj('m1', klin(.5, .16,.34, .42,.5), .8,.66,0); pw.pudlo('wiz', .05,.22,.34, .7,1.22,0, .5);
+    pw.pudlo('kar', .05,.05,.62, .62,1.1,0);                                                   // kierownica
+    for(const s of [-1,1]) pw.pudlo('alu', .07,.62,.05, .78,.62,s*.1, -.25);
+    tw.pudlo('m2', .55,.14,.26, -.86,.88,0, .2); tw.pudlo('alu', .62,.11,.11, -.62,.46,.2); tw.pudlo('stop', .05,.08,.16, -1.14,.9,0);
+    tw.pudlo('kar', .5,.05,.06, -.55,.36,-.1);
+    SZ_MOTOR = {kad:kad.wynik(), pw:pw.wynik(), tw:tw.wynik(), kola:[[.8,.34,0,kolo(.15,.34),.15,.34],[-.78,.34,0,kolo(.19,.34),.19,.34]]};
+  }
+}
+function zbudujZBryl(zesp, SZ, wSrodku){
+  const m1 = new THREE.MeshStandardMaterial({color:zesp.c1, metalness:.45, roughness:.28});
+  const m2 = new THREE.MeshStandardMaterial({color:zesp.c2, metalness:.45, roughness:.28});
+  const stopMat = new THREE.MeshBasicMaterial({color:0x5a0a06});
+  const M = {m1, m2, kar:matKarbon, wiz:matWizjer, stop:stopMat, kask:m2, alu:matAlu, opona:matOpona, felga:matFelga, pasek:matPasek};
+  const siatki = (rodzic, G) => { for(const k in G){ const m = new THREE.Mesh(G[k], M[k]); m.castShadow = true; rodzic.add(m); } };
+  const gr = new THREE.Group(), kad = new THREE.Group(), nadw = new THREE.Group(), pw = new THREE.Group(), tw = new THREE.Group();
+  gr.add(kad); kad.add(nadw); nadw.add(pw, tw);
+  siatki(nadw, SZ.kad); siatki(pw, SZ.pw); siatki(tw, SZ.tw);
+  const kola = [];
+  for(const [x,y,z,G,sz,r] of SZ.kola){
+    const piasta = new THREE.Group(); piasta.position.set(x,y,z); (wSrodku ? kad : gr).add(piasta);
+    const obr = new THREE.Group(); piasta.add(obr); siatki(obr, G);
+    kola.push({piasta, obr, przod:x>0, sz, r});
+  }
+  const cien = new THREE.Mesh(cienGeo,cienMat); cien.rotation.x=-Math.PI/2; cien.position.set(0,.05,0); cien.renderOrder=-1; cien.visible=!cienie; gr.add(cien);
+  if(wSrodku) cien.scale.set(.5,.4,1);
+  return {grupa:gr, kad, nadw, pw, tw, kola, m1, cien, stopMat, war:WAR_STD};
+}
+function zbudujPojazd(zesp, W, typ){
+  if(!SZ_FORM) szablony();
+  let b;
+  if(typ==='formula') b = zbudujZBryl(zesp, SZ_FORM, false);
+  else if(typ==='motor') b = zbudujZBryl(zesp, SZ_MOTOR, true);
+  else{
+    b = zbudujBolid(zesp, W);
+    if(typ==='monster'){                       // nadwozie wysoko na wielkich kołach
+      b.kad.position.y = 1.0;
+      for(const k of b.kola){ const p = k.piasta.position; p.set(Math.sign(p.x)*1.55, .85, Math.sign(p.z)*1.32); k.obr.scale.setScalar(2.5); k.sz *= 2.5; k.r = .85; }
+      const rama = (w,h,d,x,y,z) => { const m = new THREE.Mesh(geoPudlo, matKarbon); m.scale.set(w,h,d); m.position.set(x,y,z); m.castShadow = true; b.grupa.add(m); };
+      rama(3.6,.2,.6, 0,1.0,0); for(const x of [1.55,-1.55]){ rama(.16,.16,2.5, x,.85,0); for(const z of [.75,-.75]) rama(.1,.7,.1, x*.86,1.1,z); }
+      b.cien.scale.set(1.25,1.5,1);
+    }
+  }
+  b.typ = TYPY[typ]; b.typN = typ;
+  return b;
+}
 // wnętrze widziane z kamery kierowcy: deska, kierownica, słupki i rama szyby
 const matWnetrze = new THREE.MeshStandardMaterial({color:0x17181c, metalness:.1, roughness:.8});
 const matZegar = new THREE.MeshBasicMaterial({color:0x7fe0ff});
@@ -699,13 +809,15 @@ function ustawStawke(){
   for(const a of auta) scene.remove(a.grupa);
   auta.length = 0; ludzie.length = 0;
   for(let zi=0; zi<10; zi++) for(let k=0;k<2;k++){
-    const z = ZESPOLY[zi], b = zbudujBolid(z, WARIANTY[zi]); scene.add(b.grupa);
+    const z = ZESPOLY[zi];
     const gracz = k===0 ? (ust.zesp[0]===zi ? 0 : (ust.gracze===2 && ust.zesp[1]===zi ? 1 : -1)) : -1;
+    const typ = ust.zesp[0]===zi ? ust.poj[0] : (ust.gracze===2 && ust.zesp[1]===zi ? ust.poj[1] : TYP_ZESP[zi]);
+    const b = zbudujPojazd(z, WARIANTY[zi], typ); scene.add(b.grupa);
     const a = Object.assign(b, {box:zi*2+k, zesp:z, kierowca:KIEROWCY[zi*2+k], bazaTalent:TALENT[zi*2+k], kolor:hex(jasny(z.c1)),
       x:0,z:0,kat:0,v:0, idx:0, postep:0, lat:0, h:null});
     if(gracz>=0){
       a.h = {id:gracz, a, klaw:{gaz:0,ham:0,lewo:0,prawo:0}, cam:new THREE.PerspectiveCamera(64,1,.12,2000), kamTryb:0};
-      { const k = kokpit(a.kad, a.m1); a.kier = k.obr; a.kokpitG = k.g; }
+      if(a.typN==='auto' || a.typN==='monster'){ const k = kokpit(a.kad, a.m1); a.kier = k.obr; a.kokpitG = k.g; }
       a.kierowca = ust.gracze===2 ? 'Gracz '+(gracz+1) : 'Ty';
       ludzie[gracz] = a.h;
     }
@@ -725,6 +837,7 @@ const sc = {grupa:new THREE.Group(), swiatlo:new THREE.MeshBasicMaterial({color:
     x:0,z:0,kat:0,v:0,s:0,off:0,offCel:0,idx:0,lat:0,postep:0,faza:'',t:0, pit:0};
 sc.grupa.visible = false; scene.add(sc.grupa);
 function zbudujSC(){
+  sc.typ = TYPY.auto;
   const b = zbudujBolid({c1:0xd0d4da, c2:0x2a2d33}, WAR_STD); b.cien.visible = false; sc.grupa.add(b.grupa); sc.kola = b.kola;
   const belka = new THREE.Mesh(geoPudlo, sc.swiatlo); belka.scale.set(.22,.1,.9); belka.position.set(-.45,1.36,0); sc.grupa.add(belka);
 }
@@ -872,8 +985,9 @@ function mow(tekst, wazne, kto){
   try{
     if(speechSynthesis.speaking || speechSynthesis.pending){ if(!wazne) return; speechSynthesis.cancel(); }
     const u = new SpeechSynthesisUtterance(tekst.replace(/P(\d+)/g,'pozycja $1'));
-    u.lang = 'pl-PL'; const g = glosy[kto ? Math.min(1,glosy.length-1) : 0]; if(g) u.voice = g;
-    if(kto){ u.rate = 1.22; u.pitch = 1.18; } else { u.rate = 1.12; u.pitch = .78; }
+    // kto: 0 i 1 = inżynierowie graczy, 2 = komentator; każdy ma inny głos (lub przynajmniej inną wysokość)
+    u.lang = 'pl-PL'; const g = glosy.length ? glosy[kto%glosy.length] : null; if(g) u.voice = g;
+    u.rate = [1.1,1.16,1.26][kto]; u.pitch = [.62,1.5,1.0][kto];
     speechSynthesis.speak(u);
   }catch(e){}
 }
@@ -882,12 +996,12 @@ function radio(h, tekst, wazne){
   h.el.radio.innerHTML = '<b>RADIO · INŻYNIER</b>'; h.el.radio.appendChild(document.createTextNode(tekst));
   h.el.radio.hidden = false; h.tRadio = 5.5;
   pik();
-  mow((ust.gracze===2 ? (h.id?'Gracz dwa. ':'Gracz jeden. ') : '') + tekst, wazne, 0);
+  mow((ust.gracze===2 ? (h.id?'Gracz dwa. ':'Gracz jeden. ') : '') + tekst, wazne, h.id);
 }
 function radioWszyscy(t){ for(const h of ludzie) if(!h.koniec && !h.a.dnf) radio(h, t); }
 function komentarz(tekst, wazne){
   const e = $('komentarz'); e.innerHTML = '<b>KOMENTATOR</b>'; e.appendChild(document.createTextNode(tekst));
-  e.hidden = false; tKomentarz = 6; mow(tekst, wazne, 1);
+  e.hidden = false; tKomentarz = 6; mow(tekst, wazne, 2);
 }
 const czasSlownie = t => `${Math.floor(t/60)}:${(t%60<10?'0':'')+(t%60).toFixed(1).replace('.',',')}`;
 
@@ -1041,6 +1155,39 @@ function urwijKoloCicho(a){
   a.bezKola = naj; k.piasta.visible = false;
   odlamek(w.x,w.y,w.z, matOpona, 1,1,k.sz, v[0]*.8+(Math.random()-.5)*10, 4+Math.random()*5, v[1]*.8+(Math.random()-.5)*10, geoOpona);
 }
+// ruch w pionie: najazd na skocznię, lot i lądowanie
+function pion(a, dt){
+  const h = wysRampy(a.idx);
+  if(a.lot){
+    a.y += a.vy*dt; a.vy -= 17*dt;
+    if(a.y<=0){ const sila = -a.vy; a.y = 0; a.vy = 0; a.lot = false;
+      if(a.h && sila>6){ a.h.wstrzas = Math.min(1, sila/14); dzwiekHuk(.25); }
+      if(sila>11.5 && a.typ!==TYPY.monster) uderzenie(a, sila-6, a.x, a.z, 'przod'); }
+  }else if(h>0){ a.y += (h-a.y)*Math.min(1,dt*30); a.naRampie = h; }
+  else if(a.naRampie>RH*.55 && Math.abs(a.v)>10){ a.lot = true; a.vy = Math.abs(a.v)*(RH/RL)*a.typ.skok; a.naRampie = 0; }
+  else { a.y += (0-a.y)*Math.min(1,dt*18); a.naRampie = 0; }
+}
+// dachowanie rozbitego pojazdu: podskakuje, obraca się, może przelecieć nad bandą
+function koziolkuj(a, dt){
+  const k = a.kozl; if(k.koniec) return;
+  k.y += k.vy*dt; k.vy -= 20*dt; k.rot += k.rv*dt;
+  const szyb = Math.abs(a.v);
+  if(k.y<=0){
+    k.y = 0;
+    if(Math.abs(k.vy)>3 && szyb>3){ k.vy = -k.vy*.5; k.rv *= .72; iskry(a.x,a.z,6,0,0); a.tWgn = -1; wgniec(a, a.x+(Math.random()-.5)*3, a.z+(Math.random()-.5)*3, 16); }
+    else { const krok = a.typN==='motor' ? Math.PI/2 : Math.PI; k.rot = Math.round(k.rot/krok)*krok; if(a.typN==='motor' && Math.abs(Math.sin(k.rot))<.5) k.rot += Math.PI/2; k.koniec = true; return; }
+  }
+  if(!a.h){
+    a.off += k.lat*dt;
+    const lewa = -(POL-1.2), prawa = latPrawa(a.idx)-1.2;
+    if(!k.poza){
+      if(a.off>prawa || a.off<lewa){
+        if(k.y>1.15 && Math.abs(k.lat)>2.5 && !wTunelu(a.idx) && !(a.off>0 && szerPit(rel(a.idx))>0)) k.poza = true;   // przeleciał nad bandą
+        else { a.off = Math.max(lewa, Math.min(prawa, a.off)); k.lat *= -.4; iskry(a.x,a.z,5,0,0); }
+      }
+    }else if(Math.abs(a.off)>POL+9){ a.off = Math.sign(a.off)*(POL+9); k.lat = 0; }
+  }
+}
 function naprawa(a){
   wyklep(a); a.strefy = {przod:0, tyl:0}; a.bezKola = -1; a.przebita = false;
   a.uszk = 0; a.bezSkrzydla = a.bezTylu = a.s1 = a.s2 = false; a.sciaga = 0; a.opony = 1;
@@ -1069,7 +1216,7 @@ function nowyWyscig(){
   const polaLudzi = ust.gracze===2 ? [9,10] : [9]; let k = 0;
   for(let pole=0; pole<20; pole++){
     const li = polaLudzi.indexOf(pole), a = li>=0 ? ludzie[li].a : ai[k++];
-    a.meta = null; a.dnf = false; a.usuniety = false; a.tDnf = 0; a.grupa.visible = true;
+    a.meta = null; a.dnf = false; a.usuniety = false; a.tDnf = 0; a.grupa.visible = true; a.kozl = null; a.y = 0; a.vy = 0; a.lot = false; a.naRampie = 0;
     naprawa(a); naPole(a, pole, 0);
     if(a.h){
       Object.assign(a.h, {koniec:false, startOkr:0, best:null, pomin:false, poz:pole+1, pozKand:pole+1, tPoz:0, tKom:0, tRadio:0, ostrzOpony:false, ostrzBox:false, pitDl:0});
@@ -1121,7 +1268,7 @@ function uderzenie(a, sila, x, z, strefa){
   iskry(x,z, Math.min(14, 3+sila|0), v[0], v[1]);
   if(a.h){ dzwiekHuk(sila/40); a.h.wstrzas = Math.min(1, sila/25); }
   if(dbg.bezUszkodzen || stan!=='jazda') return;
-  const ile = (sila-4)*(a.h?1.7:3.6), st = strefa==='tyl' ? 'tyl' : 'przod';   // gracze są wytrzymalsi od rywali
+  const ile = (sila-4)*(a.h?1.7:3.6)/a.typ.wytrz, st = strefa==='tyl' ? 'tyl' : 'przod';   // gracze są wytrzymalsi od rywali
   a.uszk = Math.min(100, a.uszk + ile);
   wgniec(a, x, z, sila);
   a.strefy[st] += ile; if(a.strefy[st]>=32) strata(a, st);                      // najpierw wgniecenia, potem odpada część
@@ -1138,7 +1285,9 @@ function wrak(a, cicho){
   if(a.bezKola<0){ const h0 = a.h; a.h = null; const p0 = a.pit; urwijKoloCicho(a); a.h = h0; a.pit = p0; }
   for(let i=0;i<6;i++) odlamek(a.x,.6,a.z, i%3?a.m1:matKarbon, .2+Math.random()*.5,.05,.15+Math.random()*.4,
     v[0]*.5+(Math.random()-.5)*14, 3+Math.random()*6, v[1]*.5+(Math.random()-.5)*14);
-  a.kad.rotation.z = (Math.random()-.5)*.25; a.kad.rotation.x = .05;
+  { const szyb = Math.hypot(v[0],v[1]);
+    a.kozl = {y:a.y||0, vy:Math.min(10, 3+szyb*.11), rot:0, rv:(Math.random()<.5?-1:1)*Math.min(11, 3+szyb*.16), lat:(Math.random()-.5)*Math.min(16, szyb*.35), poza:false, koniec:szyb<6};
+    a.lot = false; a.y = 0; a.kad.rotation.z = 0; }
   if(a.ekipa) a.ekipa.visible = false;
   if(a.h){
     komunikat(a.h,'Auto rozbite',true,6);
@@ -1153,39 +1302,57 @@ function wrak(a, cicho){
       radioWszyscy(`Żółta flaga, ${a.kierowca} rozbity. Wrak i odłamki na torze, uważaj.`);
     }
   }
-  incydent();
+  incydent(a);
 }
-function incydent(){
-  ostWraki = ostWraki.filter(t=>czas-t<3); ostWraki.push(czas);
-  if(stan!=='jazda' || ludzie.every(h=>h.koniec)) return;
-  const kol = kolejnosc();
-  if(kol[0].postep > (ust.okr-.3)*N) return;                 // końcówka wyścigu: finisz pod żółtą flagą
-  if(ostWraki.length>=2 && !restart) czerwonaFlaga();
-  else if(neutral==='zielona') wyjazdSC();
-  else if(neutral==='sc' && sc.faza==='prowadzi') sc.t = Math.min(sc.t, 22);
+// każda kraksa zatrzymuje wyścig: chwila na rozwój wypadku, potem powtórka i wznowienie z miejsca
+let kraksa = null, powt = null, tLampa = .75, recT = 0;
+const nagranie = [];
+function incydent(a){
+  if(stan!=='jazda') return;
+  if(!kraksa) kraksa = {t:2.8, lista:[], idx:a.idx, lat:a.h ? a.lat : a.off};
+  kraksa.lista.push(a);
 }
-function czerwonaFlaga(){
-  stan = 'czerwona'; neutral = 'czerwona'; tCz = 0; restart = true;
-  sc.aktywny = false; sc.usuniety = true; sc.grupa.visible = false;
-  flaga('czerwona');
-  komentarz('Czerwona flaga! Potężny wypadek, wyścig zostaje przerwany! Najważniejsze, żeby kierowcy byli cali.', true);
-  for(const h of ludzie) if(!h.koniec) radio(h, 'Czerwona flaga, czerwona flaga. Zwolnij i zatrzymaj auto.', false);
+function nagraj(){
+  const n = auta.length, d = new Float32Array(n*6), m = new Uint8Array(n);
+  auta.forEach((a,i)=>{ const g = a.grupa, o = i*6;
+    d[o]=g.position.x; d[o+1]=g.position.y; d[o+2]=g.position.z; d[o+3]=g.rotation.y; d[o+4]=a.kad.rotation.x; d[o+5]=a.kad.rotation.z;
+    let b = (a.pw.visible?1:0)|(a.tw.visible?2:0)|(g.visible?4:0); a.kola.forEach((k,j)=>{ if(k.piasta.visible) b |= 8<<j; }); m[i] = b; });
+  nagranie.push({d,m}); if(nagranie.length>260) nagranie.shift();
 }
-function wznowienie(){
-  // porządkowi usuwają wraki i odłamki, mechanicy naprawiają auta, restart z pól
-  wyczyscCzastki();
-  const kol = kolejnosc(), jada = kol.filter(a=>!a.dnf && a.meta===null);
-  if(!jada.length){ stan = 'jazda'; return; }
-  const baza = Math.max(0, Math.floor(jada[0].postep/N));
-  for(const a of auta) if(a.dnf){ a.usuniety = true; a.grupa.visible = false; }
-  // wszyscy ustawieni przed linią, w okrążeniu lidera
-  jada.forEach((a,pole)=>{ naprawa(a); naPole(a, pole, baza); if(a.h){ a.h.startOkr = czas; a.h.pomin = baza>0; } });
-  neutral = 'zielona'; flagaEl.hidden = true; $('przerwa').hidden = true; ostWraki = [];
-  stan = 'odliczanie'; tOdl = 0; tZgasz = 5*.75 + .6 + Math.random()*1.2;
+function odtworzKlatke(f){
+  auta.forEach((a,i)=>{ const g = a.grupa, o = i*6, b = f.m[i];
+    g.position.set(f.d[o],f.d[o+1],f.d[o+2]); g.rotation.y = f.d[o+3]; a.kad.rotation.x = f.d[o+4]; a.kad.rotation.z = f.d[o+5];
+    a.pw.visible = !!(b&1); a.tw.visible = !!(b&2); g.visible = !!(b&4); a.kola.forEach((k,j)=>{ k.piasta.visible = !!(b&(8<<j)); }); });
+}
+const powtCam = new THREE.PerspectiveCamera(34, 1, .3, 2000);
+function startPowtorki(){
+  const lista = kraksa.lista, f = lista[0], kIdx = kraksa.idx, kLat = kraksa.lat; kraksa = null;
+  for(const a of auta){ a.v = 0; if(a.h){ a.h.vx = a.h.vz = 0; } if(a.lot){ a.lot = false; a.y = 0; } }
+  if(nagranie.length<20){ koniecPowtorki(); return; }
+  stan = 'powtorka'; restart = true;
+  // kamera stoi przy bandzie kawałek za miejscem kraksy, po przeciwnej stronie toru
+  const i = (kIdx+Math.round(32/DS))%N, strona = kLat>0 ? -1 : 1;
+  powtCam.position.set(P[i].x+NR[i].x*strona*(POL-2.5), 3.8, P[i].z+NR[i].z*strona*(POL-2.5));
+  powt = {f:Math.max(0, nagranie.length-150), cel:f};
+  for(const c of odlamki) c.m.visible = false; for(const c of czastki) c.m.visible = false;
+  flaga('czerwona'); flagaEl.textContent = 'Czerwona flaga · wyścig wstrzymany';
+  const kto = lista.map(a=>a.kierowca==='Ty' ? 'Ty' : a.kierowca).filter((x,j,t)=>t.indexOf(x)===j);
+  $('powt-opis').textContent = (kto.length>1 ? 'Kraksa: ' : 'Wypadek: ') + kto.join(', ');
+  $('powtorka').hidden = false;
+  komentarz((lista.length>1 ? 'Czerwona flaga! Potężna kraksa, ' + kto.join(' i ') + '!' : 'Czerwona flaga! ' + kto[0] + ' rozbity!') + ' Zobaczmy to jeszcze raz na powtórce.', true);
+}
+function koniecPowtorki(){
+  if(nagranie.length) odtworzKlatke(nagranie[nagranie.length-1]);
+  for(const c of odlamki) c.m.visible = true; for(const c of czastki) c.m.visible = true;
+  powt = null; $('powtorka').hidden = true; flagaEl.hidden = true;
+  if(ludzie.every(h=>h.koniec)){ stan = 'jazda'; wynikiZa = -1; wyniki(); return; }
+  stan = 'odliczanie'; tOdl = 0; tLampa = .4; tZgasz = 5*.4 + .5 + Math.random()*.7;
   for(const l of lampy) l.classList.remove('pali'); $('swiatla').hidden = false;
-  komentarz('Tor posprzątany, auta naprawione. Restart z pól startowych!', true);
-  for(const h of ludzie) if(!h.koniec) radio(h, 'Restart z pól startowych. Auto naprawione, świeże opony.');
+  komentarz('Wraki zostają na torze. Wszyscy ruszają z miejsc, w których stanęli!', true);
+  for(const h of ludzie) if(!h.koniec) radio(h, 'Ruszamy z miejsca. Uważaj na wraki i odłamki.');
 }
+function czerwonaFlaga(){}
+function wznowienie(){}
 // gwarantowany wypadek rywali w każdym wyścigu
 function zaplanowanyWypadek(){
   const kand = auta.filter(a=>!a.h && !a.dnf && a.meta===null && a.pit===0 && a.v>22 && (rel(a.idx)>PZ1+40 || rel(a.idx)<PZ0-60)
@@ -1196,7 +1363,7 @@ function zaplanowanyWypadek(){
     let best = 1e9;
     for(const x of kand) for(const y of kand){ if(x===y) continue; const d = Math.abs(przodem(x,y)); if(d<best && d<50){ best=d; a=x; b=y; } }
   }
-  planWyp.gotowe = true;
+  planWyp.prog += (.4+Math.random()*.45)*N; planWyp.podwojny = Math.random()<.5;   // kolejny wypadek później w wyścigu
   const bok = a.off>0?1:-1;
   iskry(a.x,a.z,14,Math.cos(a.kat)*a.v,Math.sin(a.kat)*a.v);
   if(b){
@@ -1222,7 +1389,7 @@ function odbicie(a, h, s, wb){
   a.kat += d*Math.min(1, vn*.02+.02);
 }
 function ruchGracza(a, dt){
-  const h = a.h;
+  const h = a.h, T = a.typ;
   if(h.pitT>0){                                   // postój w boksie: mechanicy przy bolidzie
     h.pitT -= dt; a.v = 0; h.vx = h.vz = 0;
     ekipa(a, 1-h.pitT/h.pitDl);
@@ -1233,7 +1400,7 @@ function ruchGracza(a, dt){
     return;
   }
   const jedzie = stan==='jazda' && !h.koniec;
-  const gaz = jedzie?h.klaw.gaz:0, ham = jedzie?h.klaw.ham:0;
+  const gaz = jedzie&&!a.lot?h.klaw.gaz:0, ham = jedzie&&!a.lot?h.klaw.ham:0;
   const kier = jedzie ? (h.klaw.prawo-h.klaw.lewo) : 0;
   h.skret += (kier-h.skret)*Math.min(1, dt*(kier===0?10:6.5));
 
@@ -1246,11 +1413,11 @@ function ruchGracza(a, dt){
     const dx=c.x-a.x, dz=c.z-a.z, w=dx*fx+dz*fz, b=-dx*fz+dz*fx;
     if(w>5 && w<45 && Math.abs(b)<2.6){ cien = .62; break; } }
   const moc = a.bezTylu ? .72 : 1;
-  if(gaz) vf += Math.min(8.5*przOpon, 330*moc/Math.max(vf,1))*dt;
-  if(ham){ if(vf>.5) vf -= (13+.002*vf*vf)*przOpon*dt; else vf -= 9*dt; }
-  vf -= Math.sign(vf)*(.0006*vf*vf*cien*(a.bezTylu?1.2:1) + .35)*dt;
+  if(gaz) vf += Math.min(8.5*przOpon*T.grip, 330*moc*T.moc/Math.max(vf,1))*dt;
+  if(ham){ if(vf>.5) vf -= (13+.002*vf*vf)*przOpon*T.ham*dt; else vf -= 9*dt; }
+  vf -= Math.sign(vf)*(.0006*T.opor*vf*vf*cien*(a.bezTylu?1.2:1) + .35)*dt;
   if(!gaz && !ham && vf>0) vf -= Math.min(vf, 3.5*dt);
-  if(a.dnf || h.koniec || stan==='czerwona') vf -= Math.sign(vf)*Math.min(Math.abs(vf), (a.dnf?45:(stan==='czerwona'?24:12))*dt);
+  if(a.dnf || h.koniec || stan==='czerwona') vf -= Math.sign(vf)*Math.min(Math.abs(vf), (a.dnf?(a.kozl&&!a.kozl.koniec?9:45):12)*dt);
   const vKulawy = a.bezKola>=0 ? 30 : (a.przebita ? 38 : 999);
   if(vf>vKulawy){ vf -= Math.min(vf-vKulawy, 22*dt); }
   if(jedzie && (a.bezKola>=0 || a.przebita) && vf>8 && Math.random()<dt*12) iskry(a.x, a.z, 2, h.vx, h.vz);
@@ -1270,10 +1437,10 @@ function ruchGracza(a, dt){
 
   const av = Math.abs(vf);
   // gaz w zakręcie zrywa przyczepność tylnych kół: auto idzie bokiem
-  const drift = (gaz && vf>9 ? 1 : 0) * Math.max(0,(Math.abs(h.skret)-.5)/.5) * Math.max(0, Math.min(1,(54-av)/20));
-  const tempo = Math.min(av/4,1) * Math.min(2.2, aBok(av)*przOpon*przAero/Math.max(av,1)) * (1+.45*drift);
+  const drift = (gaz && vf>9 ? 1 : 0) * Math.max(0,(Math.abs(h.skret)-.5)/.5) * Math.max(0, Math.min(1,(54-av)/20)) * T.drift;
+  const tempo = Math.min(av/4,1) * Math.min(2.2, aBok(av)*T.grip*przOpon*przAero/Math.max(av,1)) * (1+.45*drift) * (a.lot?.1:1);
   a.kat += (h.skret*tempo + (a.sciaga||0)*Math.min(av/30,1))*dt*(vf<0?-1:1);
-  vl *= Math.exp(-(7.2*przOpon*przAero*(1-.8*drift))*dt);
+  vl *= Math.exp(-(7.2*przOpon*przAero*(1-.8*drift))*(a.lot?0:1)*dt);
   if(jedzie && Math.abs(vl)>2.6 && av>8){ slad(a, Math.cos(a.kat), Math.sin(a.kat)); if(Math.random()<dt*22) dym(a.x-Math.cos(a.kat)*1.4, a.z-Math.sin(a.kat)*1.4, 0xd4d4d4); }
 
   const nfx=Math.cos(a.kat), nfz=Math.sin(a.kat);
@@ -1287,11 +1454,13 @@ function ruchGracza(a, dt){
   const r = rel(a.idx);
   if(r<PW0 || r>PW1) h.stronaPit = a.lat > WC;
   if(!h.stronaPit) h.obsl = false;
-  let Rmax = latPrawa(a.idx)-1.1, Lmin = -BANDA;
-  if(r>=PW0 && r<=PW1){ if(h.stronaPit) Lmin = WC+1.4; else Rmax = WC-1.4; }
+  const hw = T.sz/2+.05;
+  let Rmax = latPrawa(a.idx)-hw, Lmin = -(POL-hw);
+  if(r>=PW0 && r<=PW1){ if(h.stronaPit) Lmin = WC+hw+.3; else Rmax = WC-hw-.3; }
   if(a.lat>Rmax) odbicie(a, h, 1, a.lat-Rmax);
   else if(a.lat<Lmin) odbicie(a, h, -1, Lmin-a.lat);
   a.v = h.vx*Math.cos(a.kat) + h.vz*Math.sin(a.kat);
+  if(!a.dnf) pion(a, dt);
 
   // odłamki leżące na torze
   if(jedzie && av>14) for(const c of odlamki){
@@ -1299,7 +1468,7 @@ function ruchGracza(a, dt){
     const dx = c.m.position.x-a.x, dz = c.m.position.z-a.z;
     if(dx*dx+dz*dz < (c.kolo?2.6:1.7)){
       c.lezy = false; c.vx = h.vx*.5+(Math.random()-.5)*6; c.vz = h.vz*.5+(Math.random()-.5)*6; c.vy = 3+Math.random()*3; c.obr = 9;
-      uderzenie(a, c.kolo ? 9 : 5.2, a.x, a.z); a.opony = Math.max(0, a.opony-.03);
+      if(T!==TYPY.monster){ uderzenie(a, c.kolo ? 9 : 5.2, a.x, a.z); a.opony = Math.max(0, a.opony-.03); }
       if(czas-tOdlRadio>14){ tOdlRadio = czas; radio(h, 'Najechałeś na odłamki. Omijaj je, bo przebijesz oponę.'); }
     }
   }
@@ -1329,7 +1498,7 @@ function ruchRywala(a, dt){
     if(a.postoj<=0){ naprawa(a); ekipa(a,-1); a.obsl = true; a.pit = 2; }
     return;
   }
-  let cel = VLIM[(a.idx+2)%N]*a.talent*(a.bezSkrzydla?.88:1)*(a.bezTylu?.8:1)*(a.bezKola>=0?.42:1);
+  let cel = VLIM[(a.idx+2)%N]*a.talent*(a.bezSkrzydla?.88:1)*(a.bezTylu?.8:1)*(a.bezKola>=0?.42:1)*a.typ.ai;
   if(a.bezKola>=0 && !a.dnf && a.v>8 && Math.random()<dt*10) iskry(a.x,a.z,2,0,0);
   if(a.meta!==null) cel = Math.min(cel, 35);
   if(neutral==='sc') cel = Math.min(cel, 45);
@@ -1350,7 +1519,7 @@ function ruchRywala(a, dt){
     }
     if(a.pit<2){
       for(const c of (sc.aktywny ? auta.concat(sc) : auta)){
-        if(c===a || c.usuniety || c.pit>=2) continue;
+        if(c===a || c.usuniety || c.pit>=2 || (c.kozl && c.kozl.poza)) continue;
         const ds = przodem(a,c), clat = c.h ? c.lat : c.off, stoi = c.v<6;
         if(neutral==='sc' && !c.dnf){                // za samochodem bezpieczeństwa: gęsiego, bez wyprzedzania
           if(ds>0 && ds<30) cel = Math.min(cel, ds<11 ? Math.max(c.v-2,0) : c.v+6);
@@ -1366,38 +1535,40 @@ function ruchRywala(a, dt){
       a.zmiana -= dt;
       if(a.zmiana<0 && a.pit===0 && neutral==='zielona'){ a.zmiana = 3+Math.random()*5; a.offCel = (Math.random()-.5)*(SZER-6); }
       // błędy kierowców i awarie
-      if(stan==='jazda' && neutral==='zielona' && a.meta===null && czas>12 && KRZ[a.idx]>.02 && a.v>18 && a.off<POL && Math.random() < dt*(.0034 - (a.talent-.86)*.016)){
+      if(stan==='jazda' && neutral==='zielona' && a.meta===null && czas>12 && KRZ[a.idx]>.02 && a.v>18 && a.off<POL && Math.random() < dt*(.0062 - (a.talent-.86)*.02)){
         const x = Math.random(), bok = a.off>0?1:-1;
-        if(x<.55){ uderzenie(a, 14, a.x+NR[a.idx].x*bok, a.z+NR[a.idx].z*bok, Math.random()<.7?'przod':'tyl'); a.v *= .6;
+        if(x<.5){ uderzenie(a, 14, a.x+NR[a.idx].x*bok, a.z+NR[a.idx].z*bok, Math.random()<.7?'przod':'tyl'); a.v *= .6;
           if(a.bezSkrzydla || a.bezTylu) komentarz(`${a.kierowca} uderza w bandę i gubi części nadwozia! Musi zjechać do boksu.`); }
-        else if(x<.82){ a.v *= .15; for(let i=0;i<6;i++) dym(a.x,a.z,0x9a9a9a); komentarz(`${a.kierowca} blokuje koła i obraca auto! Traci mnóstwo czasu.`); }
+        else if(x<.72){ a.v *= .15; for(let i=0;i<6;i++) dym(a.x,a.z,0x9a9a9a); komentarz(`${a.kierowca} blokuje koła i obraca auto! Traci mnóstwo czasu.`); }
         else { iskry(a.x,a.z,14,0,0); wrak(a); }
       }
     }
   }
   if(a.off>POL-1.5) tempoBok = 9;
-  if(a.v>1 || a.pit>=1) a.off += Math.max(-tempoBok*dt, Math.min(tempoBok*dt, a.offCel-a.off));
+  if(!a.dnf && (a.v>1 || a.pit>=1)) a.off += Math.max(-tempoBok*dt, Math.min(tempoBok*dt, a.offCel-a.off));
   let maxOff = latPrawa(a.idx)-1.3;
   if(r>=PW0 && r<=PW1 && a.pit<2) maxOff = WC-1.3;
-  if(a.off>maxOff) a.off = maxOff;
+  if(a.off>maxOff && !(a.kozl && a.kozl.poza)) a.off = maxOff;
   a.hamuje = a.v>cel+.5;
   if(a.v<cel) a.v = Math.min(cel, a.v + Math.min(8, 310/Math.max(a.v,1))*(1-a.v/(VMAX_AI*1.3))*dt);
-  else a.v = Math.max(cel, a.v - (a.dnf?40:22)*dt);
+  else a.v = Math.max(cel, a.v - (a.dnf?(a.kozl&&!a.kozl.koniec?10:40):22)*dt);
   a.s += a.v*dt; a.postep = a.s/DS;
   const f = ((a.s/DS)%N+N)%N, i0=Math.floor(f), i1=(i0+1)%N, u=f-i0;
   a.idx = i0; a.lat = a.off;
   a.x = P[i0].x+(P[i1].x-P[i0].x)*u + NR[i0].x*a.off;
   a.z = P[i0].z+(P[i1].z-P[i0].z)*u + NR[i0].z*a.off;
+  if(!a.dnf) pion(a, dt);
   if(!a.dnf) a.kat = Math.atan2(T[i0].z+(T[i1].z-T[i0].z)*u, T[i0].x+(T[i1].x-T[i0].x)*u);
   else if(a.v>2) a.kat += dt*2.2;                    // rozbity bolid obraca się, zanim stanie
 }
 function kolizjeRywali(){
-  const L = auta.filter(a=>!a.h && !a.usuniety && a.pit<2); if(sc.aktywny) L.push(sc);
+  const L = auta.filter(a=>!a.h && !a.usuniety && a.pit<2 && !(a.kozl && a.kozl.poza)); if(sc.aktywny) L.push(sc);
   for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++){
     const a = L[i], b = L[j], ds = przodem(a,b);
-    if(Math.abs(ds)>=4.95) continue;
-    const dl = b.off-a.off; if(Math.abs(dl)>=2.1) continue;
-    const pL = 4.95-Math.abs(ds), pB = 2.1-Math.abs(dl);
+    const DLp = (a.typ.dl+b.typ.dl)/2, SZp = (a.typ.sz+b.typ.sz)/2;
+    if(Math.abs(ds)>=DLp) continue;
+    const dl = b.off-a.off; if(Math.abs(dl)>=SZp) continue;
+    const pL = DLp-Math.abs(ds), pB = SZp-Math.abs(dl);
     const stA = a.dnf||a.sc ? 0 : 1, stB = b.dnf||b.sc ? 0 : 1;
     if(pB < pL*.7){                              // bok w bok: rozsuń auta
       if(stA+stB===0) continue;
@@ -1426,11 +1597,11 @@ function zderzenia(){
     const p = h.a; if(h.pitT>0) continue;
     const fx=Math.cos(p.kat), fz=Math.sin(p.kat);
     for(const c of (sc.aktywny ? auta.concat(sc) : auta)){
-      if(c===p || c.usuniety || c.pit===3 || (c.h && c.h.id<h.id)) continue;
+      if(c===p || c.usuniety || c.pit===3 || (c.h && c.h.id<h.id) || (c.kozl && c.kozl.poza)) continue;
       const dx=c.x-p.x, dz=c.z-p.z;
       if(dx*dx+dz*dz>49) continue;
       const wz = dx*fx+dz*fz, bok = -dx*fz+dz*fx;
-      const pw = 4.95-Math.abs(wz), pb = 2.1-Math.abs(bok);
+      const pw = (p.typ.dl+c.typ.dl)/2-Math.abs(wz), pb = (p.typ.sz+c.typ.sz)/2-Math.abs(bok);
       if(pw<=0 || pb<=0) continue;
       const mx = p.x+dx*.5, mz = p.z+dz*.5, vp = h.vx*fx+h.vz*fz, staly = c.dnf || c.sc;
       if(pb<pw){                                  // kontakt bokiem
@@ -1471,14 +1642,15 @@ function kamera(h, dt){
     cam.position.set(p.x+fx*5.5-n.x*5.5, 2.4, p.z+fz*5.5-n.z*5.5); cel3.set(p.x,.6,p.z);
   }else if(h.kamTryb===1 && !p.dnf){
     // oczami kierowcy: fotel po lewej, widać deskę, kierownicę i maskę
-    const W = p.war, cx = Math.cos(p.kat), cz = Math.sin(p.kat), lx = -.62*W.sx, lz = -.34*W.sz, wy = 1.06*W.sy;
+    const W = p.war, K = p.typ.kam, cx = Math.cos(p.kat), cz = Math.sin(p.kat), lx = K[0]*W.sx, lz = K[2]*W.sz, wy = K[1]*(p.typN==='auto'?W.sy:1) + (p.y||0);
     cam.position.set(p.x+cx*lx-cz*lz+dx*.3, wy+dy*.3, p.z+cz*lx+cx*lz);
     const sk = h.skret*.9;
     cel3.set(p.x+cx*18-cz*(lz+sk*3), wy-.14, p.z+cz*18+cx*(lz+sk*3));
   }else{
     const odl = 6.8 + av*.022;
-    cam.position.set(p.x-fx*odl+dx, 2.35+dy, p.z-fz*odl);
-    cel3.set(p.x+Math.cos(p.kat)*7, 1.0, p.z+Math.sin(p.kat)*7);
+    const wz = (p.typN==='monster' ? 1.3 : 0) + (p.y||0)*.7 + (p.kozl ? p.kozl.y*.5 : 0);
+    cam.position.set(p.x-fx*odl+dx, 2.35+wz+dy, p.z-fz*odl);
+    cel3.set(p.x+Math.cos(p.kat)*7, 1.0+wz, p.z+Math.sin(p.kat)*7);
   }
   cam.lookAt(cel3);
   cam.fov = h.pitT>0 ? 55 : (h.kamTryb===1 && !p.dnf ? 72 + Math.max(0,p.v)/86*8 : 62 + Math.max(0,p.v)/86*17);
@@ -1536,9 +1708,10 @@ function okrazenie(h, nr){
   radio(h, txt);
 }
 function krok(dt){
+  if(stan==='powtorka') return;
   if(stan==='odliczanie'){
     tOdl += dt;
-    const ile = Math.min(5, Math.floor(tOdl/.75));
+    const ile = Math.min(5, Math.floor(tOdl/tLampa));
     for(let i=0;i<5;i++) lampy[i].classList.toggle('pali', i<ile);
     if(tOdl>=tZgasz){ stan='jazda'; for(const l of lampy) l.classList.remove('pali'); setTimeout(()=>{$('swiatla').hidden=true;}, 700);
       komentarz(restart ? 'Światła gasną i znowu jedziemy!' : `Zgasły światła i ruszyli! Wyścig na torze ${torDef.nazwa} wystartował!`, true);
@@ -1550,6 +1723,8 @@ function krok(dt){
     if(tCz>9.5){ wznowienie(); return; }
   }
   if(stan==='jazda') czas += dt;
+  if(stan==='jazda' && kraksa){ kraksa.t -= dt; if(kraksa.t<=0){ startPowtorki(); return; } }
+  for(const a of auta) if(a.kozl) koziolkuj(a, dt);
   if(stan!=='menu') for(const h of ludzie){
     const a = h.a, przed = Math.floor(a.postep/N);
     if(a.usuniety) continue;
@@ -1593,25 +1768,45 @@ function rysuj(cam, x, y, w, h, srodek, wnetrze){
   renderer.render(scene, cam);
   if(wnetrze){ wnetrze.nadw.visible = true; wnetrze.kokpitG.visible = false; }
 }
-const zWnetrza = h => h.kamTryb===1 && !h.a.dnf && !(h.pitT>0) ? h.a : null;
+const zWnetrza = h => h.kamTryb===1 && h.a.kokpitG && !h.a.dnf && !(h.pitT>0) ? h.a : null;
 function klatka(t){
   requestAnimationFrame(klatka);
   const dt = Math.min(.05, (t-ostatni)/1000 || 0); ostatni = t;
+  const W = window.innerWidth, H = window.innerHeight;
+  if(stan==='powtorka'){                           // powtórka kraksy w zwolnionym tempie z kamery przy torze
+    powt.f += dt*30*.5;
+    const nr = Math.floor(powt.f);
+    if(nr>=nagranie.length){ koniecPowtorki(); return; }
+    odtworzKlatke(nagranie[nr]);
+    const c = powt.cel.grupa.position; cel3.set(c.x, c.y+.8, c.z); powtCam.lookAt(cel3);
+    powtCam.fov = Math.max(9, Math.min(42, 2*Math.atan(7/Math.max(4, powtCam.position.distanceTo(cel3)))*57.3));   // zbliżenie na rozbity pojazd
+    renderer.setScissorTest(true); renderer.setViewport(0,0,W,H); renderer.setScissor(0,0,W,H); renderer.clear();
+    rysuj(powtCam, 0,0,W,H, powt.cel);
+    return;
+  }
   for(let i=0;i<2;i++) krok(dt/2);
+  if(stan==='powtorka') return;
   for(const a of auta){
-    a.grupa.position.set(a.x,0,a.z); a.grupa.rotation.y = -a.kat;
-    const sk = a.h ? a.h.skret*.3 : 0, ob = a.v*dt/.34;
+    const k = a.kozl;
+    a.grupa.position.set(a.x, (a.y||0) + (k ? k.y + (1-Math.cos(k.rot))*.5*a.typ.wys : 0), a.z); a.grupa.rotation.y = -a.kat;
+    const sk = a.h ? a.h.skret*.3 : 0;
     if(a.h) a.hamuje = !!a.h.klaw.ham && stan==='jazda';
     a.stopMat.color.setHex(a.hamuje && !a.dnf ? 0xff2a1a : 0x5a0a06);
-    if(a.h && !a.dnf){
-      const prz = a.h.skret*Math.min(1,Math.abs(a.v)/40)*.05, poch = a.hamuje && a.v>6 ? -.014 : (a.h.klaw.gaz ? .01 : 0);
+    if(k) a.kad.rotation.x = k.rot;
+    else if(a.typN==='motor'){                     // motor kładzie się w zakręt
+      let om = a.kat-(a.katP==null?a.kat:a.katP); while(om>Math.PI)om-=2*Math.PI; while(om<-Math.PI)om+=2*Math.PI;
+      const cel = Math.max(-.8, Math.min(.8, om/Math.max(dt,.001)*Math.abs(a.v)/13));
+      a.kad.rotation.x += (cel-a.kad.rotation.x)*.12;
+    }else if(a.h){
+      const prz = a.h.skret*Math.min(1,Math.abs(a.v)/40)*(a.typN==='monster'?.09:.05), poch = a.lot ? .12 : (a.hamuje && a.v>6 ? -.014 : (a.h.klaw.gaz ? .01 : 0));
       const kul = a.bezKola>=0 ? (a.kola[a.bezKola].piasta.position.z>0 ? .045 : -.045) : 0;
       a.kad.rotation.x += (prz+kul-a.kad.rotation.x)*.15; a.kad.rotation.z += (poch-a.kad.rotation.z)*.12;
-      a.kier.rotation.z = -a.h.skret*1.5;
     }
-    for(const k of a.kola){ if(k.przod) k.piasta.rotation.y = -sk; k.obr.rotation.z -= ob; }
+    a.katP = a.kat;
+    if(a.kier) a.kier.rotation.z = -a.h.skret*1.5;
+    for(const q of a.kola){ if(q.przod) q.piasta.rotation.y = -sk; q.obr.rotation.z -= a.v*dt/(q.r||.34); }
   }
-  const W = window.innerWidth, H = window.innerHeight;
+  if(stan==='jazda'){ recT += dt; if(recT>=1/30){ recT = 0; nagraj(); } }
   renderer.setScissorTest(true); renderer.setViewport(0,0,W,H); renderer.setScissor(0,0,W,H); renderer.clear();
   if(stan==='menu'){
     const p = ludzie[0].a, o = P[p.idx];
@@ -1654,8 +1849,10 @@ window.addEventListener('keydown', e=>{
   if(e.code==='KeyG'){ cienie = !cienie; slonce.castShadow = cienie; for(const a of auta) a.cien.visible = !cienie; }
   if(e.code==='Enter'){
     if(stan==='menu') start();
+    else if(stan==='powtorka') koniecPowtorki();
     else if(!$('ekran-meta').hidden) dalej();
   }
+  if(e.code==='Space' && stan==='powtorka') koniecPowtorki();
 });
 window.addEventListener('keyup', e=>klawisz(e,0));
 window.addEventListener('blur', ()=>{ for(const h of ludzie) for(const k in h.klaw) h.klaw[k]=0; });
@@ -1670,7 +1867,7 @@ function start(){
   if(!MODEL) return;
   $('ekran-start').hidden = true; $('ekran-meta').hidden = true;
   dzwiekStart(); nowyWyscig();
-  stan='odliczanie'; tOdl=0; tZgasz = 5*.75 + .6 + Math.random()*1.2;
+  stan='odliczanie'; tOdl=0; tLampa=.75; tZgasz = 5*.75 + .6 + Math.random()*1.2; kraksa = null; nagranie.length = 0;
   for(const l of lampy) l.classList.remove('pali'); $('swiatla').hidden=false;
   komentarz(`Witamy na torze ${torDef.nazwa}! Runda ${sezon.runda+1} z ${TORY.length}, dwadzieścia samochodów na starcie.`, true);
   for(const h of ludzie) radio(h, 'Sprawdzenie radia. Słyszę cię dobrze. Powodzenia.', false);
@@ -1698,6 +1895,9 @@ function odswiezMenu(){
   przyciski($('w-tor'), TORY.map((t,i)=>[i,t.nazwa]), ()=>ust.tor, v=>{ ust.tor=v; });
   przyciski($('zesp-0'), listaZesp, ()=>ust.zesp[0], v=>{ if(v===ust.zesp[1]) ust.zesp[1]=ust.zesp[0]; ust.zesp[0]=v; });
   przyciski($('zesp-1'), listaZesp, ()=>ust.zesp[1], v=>{ if(v===ust.zesp[0]) ust.zesp[0]=ust.zesp[1]; ust.zesp[1]=v; });
+  const listaPoj = Object.keys(TYPY).map(k=>[k, TYPY[k].nazwa]);
+  przyciski($('poj-0'), listaPoj, ()=>ust.poj[0], v=>{ ust.poj[0]=v; });
+  przyciski($('poj-1'), listaPoj, ()=>ust.poj[1], v=>{ ust.poj[1]=v; });
   $('blok-g2').hidden = ust.gracze!==2;
   $('n-g1').textContent = ust.gracze===2 ? 'Gracz 1 — strzałki' : 'Twój zespół';
   $('pomoc').innerHTML = (ust.gracze===2
