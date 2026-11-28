@@ -1,0 +1,605 @@
+<title>Tor Zawijas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: pełnoekranowa scena 3D, HUD w czterech rogach jak grafika transmisji wyścigu, panele startu i mety na środku. */
+:root{
+  color-scheme:dark;
+  --asfalt:#14171c;
+  --panel:rgba(16,19,24,.82);
+  --linia:rgba(255,255,255,.14);
+  --tekst:#f1efe9;
+  --przygaszony:#a4a9b3;
+  --lakier:#e08a2c;      /* kolor lakieru z modelu */
+  --tarka:#d8372e;       /* czerwień tarek */
+  --font-hud:"Saira Condensed","Arial Narrow",Impact,sans-serif;
+  --font-tekst:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html,body{height:100%}
+body{background:var(--asfalt);color:var(--tekst);font-family:var(--font-tekst);overflow:hidden;
+  touch-action:none;user-select:none;-webkit-user-select:none}
+#scena{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+.hud{position:fixed;z-index:2;font-family:var(--font-hud);font-variant-numeric:tabular-nums;pointer-events:none}
+.plakietka{background:var(--panel);border-left:4px solid var(--lakier);padding:6px 14px 8px;
+  transform:skewX(-8deg)}
+.plakietka>*{transform:skewX(8deg)}
+.etykieta{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--przygaszony);font-weight:500}
+.wartosc{font-size:1.9rem;font-weight:800;line-height:1}
+.wartosc small{font-size:1rem;font-weight:500;color:var(--przygaszony)}
+
+#hud-lewy{top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));display:flex;gap:10px}
+#hud-prawy{top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#hud-prawy .plakietka{border-left:0;border-right:4px solid var(--lakier);text-align:right}
+#hud-predkosc{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:max(16px,env(safe-area-inset-right,0px));text-align:right}
+#hud-predkosc .wartosc{font-size:3.4rem}
+#mapa{position:fixed;z-index:2;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:max(16px,env(safe-area-inset-left,0px));
+  width:170px;height:150px;background:var(--panel);pointer-events:none}
+
+#komunikat{position:fixed;z-index:3;left:0;right:0;top:24%;text-align:center;font-family:var(--font-hud);
+  font-weight:800;font-size:clamp(4rem,16vw,9rem);line-height:1;color:var(--tekst);
+  text-shadow:0 4px 0 rgba(0,0,0,.55);pointer-events:none}
+#komunikat.maly{font-size:clamp(1.4rem,5vw,2.2rem);top:16%;color:var(--lakier)}
+
+.zaslona{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,rgba(12,14,18,.25),rgba(12,14,18,.8));
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.karta{background:var(--panel);border-top:5px solid var(--lakier);max-width:460px;width:100%;padding:26px 28px 28px;
+  display:flex;flex-direction:column;gap:16px;backdrop-filter:blur(6px)}
+.karta h1{margin:0;font-family:var(--font-hud);font-weight:800;font-size:clamp(2.6rem,10vw,3.8rem);line-height:.92;
+  text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
+.karta h1 span{color:var(--lakier)}
+.karta p{margin:0;color:var(--przygaszony);line-height:1.5;font-size:1rem}
+.klawisze{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;margin:0;font-size:.95rem}
+.klawisze dt{font-family:var(--font-hud);font-weight:700;letter-spacing:.06em;white-space:nowrap}
+.klawisze dd{margin:0;color:var(--przygaszony)}
+kbd{display:inline-block;min-width:1.7em;text-align:center;padding:2px 6px;border:1px solid var(--linia);
+  border-bottom-width:3px;border-radius:4px;font-family:inherit;font-size:.9rem;color:var(--tekst);background:rgba(255,255,255,.05)}
+.przycisk{appearance:none;border:0;cursor:pointer;background:var(--lakier);color:#17120a;font-family:var(--font-hud);
+  font-weight:800;font-size:1.5rem;letter-spacing:.08em;text-transform:uppercase;padding:12px 20px;transform:skewX(-8deg)}
+.przycisk:hover{filter:brightness(1.1)}
+.przycisk:focus-visible{outline:3px solid var(--tekst);outline-offset:3px}
+table.wyniki{width:100%;border-collapse:collapse;font-family:var(--font-hud);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.wyniki td{padding:6px 4px;border-bottom:1px solid var(--linia)}
+.wyniki td:first-child{width:2.2em;font-weight:800;color:var(--przygaszony)}
+.wyniki td:last-child{text-align:right}
+.wyniki tr.ty td{color:var(--lakier);font-weight:700}
+.kropka{display:inline-block;width:.7em;height:.7em;margin-right:.5em;transform:skewX(-8deg)}
+
+#dotyk{position:fixed;z-index:4;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:none;
+  justify-content:space-between;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  pointer-events:none}
+#dotyk div{display:flex;gap:12px}
+#dotyk button{pointer-events:auto;width:68px;height:68px;border-radius:50%;border:2px solid var(--linia);
+  background:var(--panel);color:var(--tekst);font-size:1.6rem;font-family:var(--font-hud);font-weight:700;touch-action:none}
+#dotyk button.wcisniety{background:var(--lakier);color:#17120a}
+@media (pointer:coarse){
+  #dotyk{display:flex}
+  #mapa{bottom:auto;top:calc(78px + env(safe-area-inset-top,0px));width:120px;height:106px}
+  #hud-predkosc{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  #hud-predkosc .wartosc{font-size:2.4rem}
+  .tylko-klawiatura{display:none}
+}
+@media (max-width:520px){
+  .wartosc{font-size:1.4rem}
+  .plakietka{padding:4px 10px 6px}
+}
+</style>
+
+<canvas id="scena"></canvas>
+
+<div class="hud" id="hud-lewy">
+  <div class="plakietka"><div class="etykieta">Pozycja</div><div class="wartosc"><span id="h-poz">5</span><small>/5</small></div></div>
+  <div class="plakietka"><div class="etykieta">Okrążenie</div><div class="wartosc"><span id="h-okr">1</span><small>/3</small></div></div>
+</div>
+<div class="hud" id="hud-prawy">
+  <div class="plakietka"><div class="etykieta">Czas</div><div class="wartosc" id="h-czas">0:00.0</div></div>
+  <div class="plakietka"><div class="etykieta">Najlepsze okrążenie</div><div class="wartosc" id="h-best">–:––.–</div></div>
+</div>
+<div class="hud" id="hud-predkosc"><div class="wartosc"><span id="h-v">0</span> <small>km/h</small></div></div>
+<canvas id="mapa" width="340" height="300"></canvas>
+<div id="komunikat" hidden></div>
+
+<div id="dotyk">
+  <div><button id="d-lewo" aria-label="Skręt w lewo">◀</button><button id="d-prawo" aria-label="Skręt w prawo">▶</button></div>
+  <div><button id="d-hamulec" aria-label="Hamulec">▼</button><button id="d-gaz" aria-label="Gaz">▲</button></div>
+</div>
+
+<div class="zaslona" id="ekran-start">
+  <div class="karta">
+    <h1>Tor <span>Zawijas</span></h1>
+    <p>Trzy okrążenia po krętym torze, czterech rywali. Startujesz z ostatniego pola.</p>
+    <dl class="klawisze tylko-klawiatura">
+      <dt><kbd>↑</kbd> <kbd>W</kbd></dt><dd>gaz</dd>
+      <dt><kbd>↓</kbd> <kbd>S</kbd></dt><dd>hamulec, potem wsteczny</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd> <kbd>D</kbd></dt><dd>skręt</dd>
+      <dt><kbd>Spacja</kbd></dt><dd>hamulec ręczny</dd>
+      <dt><kbd>R</kbd></dt><dd>powrót na tor</dd>
+    </dl>
+    <button class="przycisk" id="btn-start">Start</button>
+  </div>
+</div>
+
+<div class="zaslona" id="ekran-meta" hidden>
+  <div class="karta">
+    <h1 id="meta-tytul">Meta</h1>
+    <table class="wyniki"><tbody id="meta-wyniki"></tbody></table>
+    <button class="przycisk" id="btn-jeszcze">Jeszcze raz</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const SZER = 16, POL = SZER/2, OKRAZENIA = 3, N = 1400;
+const VMAX = 66, VMAX_AI = 63, A_BOK_AI = 34, HAM_AI = 28;
+
+/* ---------- renderer i scena ---------- */
+const canvas = $('scena');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+const scene = new THREE.Scene();
+const NIEBO = 0x9fc4e0;
+scene.background = new THREE.Color(NIEBO);
+scene.fog = new THREE.Fog(NIEBO, 140, 620);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1200);
+scene.add(new THREE.HemisphereLight(0xdcecff, 0x5a6b3c, 0.85));
+const slonce = new THREE.DirectionalLight(0xfff1d6, 0.95);
+slonce.position.set(-120, 200, 80); scene.add(slonce);
+
+function rozmiar(){
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', rozmiar); rozmiar();
+
+/* ---------- tor: zamknięta krzywa z zawijasami ---------- */
+const PKT = [[-200,-150],[-60,-150],[80,-150],[200,-140],[262,-82],[232,-12],[150,2],[92,42],[122,102],[200,120],
+  [262,172],[222,242],[122,252],[42,212],[2,140],[-40,70],[-112,48],[-152,110],[-130,190],[-180,252],[-262,232],
+  [-292,150],[-250,80],[-272,0],[-302,-80],[-262,-140]];
+const krzywa = new THREE.CatmullRomCurve3(PKT.map(p => new THREE.Vector3(p[0],0,p[1])), true, 'centripetal');
+const P = krzywa.getSpacedPoints(N).slice(0, N);          // punkty osi toru
+const DL = krzywa.getLength(), DS = DL/N;
+const T = [], NR = [];                                     // styczne i normalne (w prawo)
+for(let i=0;i<N;i++){
+  const a = P[(i+N-1)%N], b = P[(i+1)%N];
+  const t = new THREE.Vector3(b.x-a.x,0,b.z-a.z).normalize();
+  T.push(t); NR.push(new THREE.Vector3(-t.z,0,t.x));
+}
+// limit prędkości z krzywizny + hamowanie z wyprzedzeniem (dla rywali)
+const VLIM = new Float32Array(N);
+for(let i=0;i<N;i++){
+  const t0 = T[(i+N-3)%N], t1 = T[(i+3)%N];
+  const kat = Math.acos(Math.min(1, t0.dot(t1)));
+  const k = kat/(6*DS);
+  VLIM[i] = Math.min(VMAX_AI, Math.sqrt(A_BOK_AI/Math.max(k,1e-4)));
+}
+for(let r=0;r<2;r++) for(let i=N-1;i>=0;i--){
+  const nast = VLIM[(i+1)%N];
+  VLIM[i] = Math.min(VLIM[i], Math.sqrt(nast*nast + 2*HAM_AI*DS));
+}
+
+function teksturaSzum(w,h,baza,rozrzut,rysuj){
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const g = c.getContext('2d'); g.fillStyle = baza; g.fillRect(0,0,w,h);
+  for(let i=0;i<w*h/3;i++){
+    const v = Math.random();
+    g.fillStyle = v>.5 ? `rgba(255,255,255,${rozrzut*Math.random()})` : `rgba(0,0,0,${rozrzut*Math.random()})`;
+    g.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+  }
+  if(rysuj) rysuj(g,w,h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+function wstega(odL, doL, y, kolorFn, uv){
+  const pos=[], col=[], uvs=[], idx=[];
+  for(let i=0;i<=N;i++){
+    const j=i%N, p=P[j], n=NR[j];
+    pos.push(p.x+n.x*odL, y, p.z+n.z*odL,  p.x+n.x*doL, y, p.z+n.z*doL);
+    if(kolorFn){ const c=kolorFn(i); col.push(c[0],c[1],c[2],c[0],c[1],c[2]); }
+    if(uv){ uvs.push(0, i*DS/SZER, 1, i*DS/SZER); }
+    if(i<N){ const a=i*2; idx.push(a,a+2,a+1, a+1,a+2,a+3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  if(kolorFn) g.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
+  if(uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+// trawa
+const texTrawa = teksturaSzum(256,256,'#5d8a3a',.10); texTrawa.repeat.set(160,160);
+const trawa = new THREE.Mesh(new THREE.PlaneGeometry(2400,2400), new THREE.MeshLambertMaterial({map:texTrawa, depthWrite:false}));
+trawa.rotation.x = -Math.PI/2; trawa.renderOrder = -5; scene.add(trawa);
+// asfalt z przerywaną linią środkową
+const texAsfalt = teksturaSzum(256,256,'#3a3d44',.07,(g,w,h)=>{
+  g.fillStyle='rgba(240,240,235,.85)'; g.fillRect(w/2-3,0,6,h*.45);
+  g.fillRect(6,0,4,h); g.fillRect(w-10,0,4,h);
+});
+// podłoże jest płaskie, więc warstwy rysujemy po kolei bez bufora głębi (brak migotania)
+function warstwa(m, kolej){ m.material.depthWrite = false; m.renderOrder = kolej; scene.add(m); return m; }
+warstwa(new THREE.Mesh(wstega(-POL,POL,.02,null,true), new THREE.MeshLambertMaterial({map:texAsfalt, side:THREE.DoubleSide})), -4);
+// tarki czerwono-białe
+const tarka = i => (Math.floor(i/5)%2 ? [.92,.92,.9] : [.85,.2,.17]);
+const matTarka = new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide});
+warstwa(new THREE.Mesh(wstega(-POL-1.4,-POL,.03,tarka), matTarka), -3);
+warstwa(new THREE.Mesh(wstega(POL,POL+1.4,.03,tarka), matTarka), -3);
+// linia startu w szachownicę
+(function(){
+  const c=document.createElement('canvas'); c.width=128; c.height=16; const g=c.getContext('2d');
+  for(let x=0;x<16;x++)for(let y=0;y<2;y++){ g.fillStyle=(x+y)%2?'#f2f2f2':'#111'; g.fillRect(x*8,y*8,8,8); }
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(SZER,2), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
+  m.rotation.x=-Math.PI/2; m.rotation.z=-Math.atan2(T[0].z,T[0].x)+Math.PI/2; m.position.set(P[0].x,.04,P[0].z); warstwa(m, -2);
+  // brama startowa
+  const mat=new THREE.MeshLambertMaterial({color:0x22262d});
+  for(const s of [-1,1]){
+    const slup=new THREE.Mesh(new THREE.BoxGeometry(.6,7,.6),mat);
+    slup.position.set(P[0].x+NR[0].x*s*(POL+2.2),3.5,P[0].z+NR[0].z*s*(POL+2.2)); scene.add(slup);
+  }
+  const belka=new THREE.Mesh(new THREE.BoxGeometry(SZER+5,1.3,.7),new THREE.MeshLambertMaterial({color:0xe08a2c}));
+  belka.position.set(P[0].x,7,P[0].z); belka.rotation.y=m.rotation.z; scene.add(belka);
+})();
+// drzewa poza torem
+(function(){
+  const ile=420, pnie=new THREE.InstancedMesh(new THREE.CylinderGeometry(.35,.45,2.4,6), new THREE.MeshLambertMaterial({color:0x5b4330}), ile);
+  const korony=new THREE.InstancedMesh(new THREE.ConeGeometry(2.6,7,7), new THREE.MeshLambertMaterial({color:0x2f6b35}), ile);
+  const m=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3();
+  let n=0, proby=0;
+  while(n<ile && proby<20000){
+    proby++;
+    const x=(Math.random()-.5)*820, z=(Math.random()-.5)*640;
+    let ok=true;
+    for(let i=0;i<N;i+=4){ const dx=P[i].x-x, dz=P[i].z-z; if(dx*dx+dz*dz<17*17){ok=false;break;} }
+    if(!ok) continue;
+    const k=.7+Math.random()*.9;
+    s.set(k,k,k); m.compose(p.set(x,1.2*k,z),q,s); pnie.setMatrixAt(n,m);
+    m.compose(p.set(x,(2.4+3.2)*k,z),q,s); korony.setMatrixAt(n,m); n++;
+  }
+  pnie.count=korony.count=n; scene.add(pnie,korony);
+})();
+
+/* ---------- samochody ---------- */
+const KOLORY = [
+  {nazwa:'Ty', hex:null},
+  {nazwa:'Błękitny', hex:0x2f7fd6},
+  {nazwa:'Zielony', hex:0x3fa652},
+  {nazwa:'Biały', hex:0xe9e9e4},
+  {nazwa:'Fioletowy', hex:0x8a4fc9}
+];
+const auta = [];   // [0] = gracz
+let lakierGracza = '#e08a2c';
+function b64(s, Typ){ const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return new Typ(u.buffer); }
+function zbudujAuta(dane){
+  const czesci = dane.map(d=>{
+    const g=new THREE.BufferGeometry();
+    const pi=b64(d.pos,Int16Array), pf=new Float32Array(pi.length);
+    for(let i=0;i<pi.length;i++) pf[i]=pi[i]/d.scale;
+    g.setAttribute('position', new THREE.BufferAttribute(pf,3));
+    g.setAttribute('normal', new THREE.BufferAttribute(b64(d.nrm,Int8Array),3,true));
+    g.setIndex(new THREE.BufferAttribute(b64(d.idx, d.wide?Uint32Array:Uint16Array),1));
+    return {d,g};
+  });
+  const lk = dane.find(d=>d.name==='lakier');
+  if(lk) lakierGracza = '#'+new THREE.Color(lk.color[0],lk.color[1],lk.color[2]).getHexString();
+  const cienGeo = new THREE.PlaneGeometry(5.6,2.8);
+  const cienMat = new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.32, depthWrite:false});
+  KOLORY.forEach((k,nr)=>{
+    const grupa = new THREE.Group();
+    for(const {d,g} of czesci){
+      const kolor = new THREE.Color(d.color[0],d.color[1],d.color[2]);
+      if(d.name==='lakier' && k.hex!==null) kolor.setHex(k.hex);
+      const swieci = d.name==='swiatlo_tyl' || d.name==='reflektor';
+      const mat = new THREE.MeshPhongMaterial({color:kolor, shininess:d.shine*.6, specular:d.name==='guma'?0x111111:0x555555,
+        emissive: swieci ? kolor.clone().multiplyScalar(.5) : 0x000000});
+      grupa.add(new THREE.Mesh(g,mat));
+    }
+    const cien = new THREE.Mesh(cienGeo,cienMat); cien.rotation.x=-Math.PI/2; cien.position.y=.05; cien.renderOrder=-1; grupa.add(cien);
+    scene.add(grupa);
+    auta.push({nr, nazwa:k.nazwa, kolor: k.hex===null?lakierGracza:'#'+new THREE.Color(k.hex).getHexString(),
+      grupa, gracz:nr===0, x:0,z:0,kat:0,v:0, idx:0, postep:0, lat:0, meta:null});
+  });
+}
+
+/* ---------- stan wyścigu ---------- */
+const klaw = {gaz:0,ham:0,lewo:0,prawo:0,reczny:0};
+let stan = 'menu';          // menu | odliczanie | jazda | meta
+let czas = 0, tOdl = 0, startOkr = 0, najlepsze = null, miejscaNaMecie = 0;
+const g = {vx:0,vz:0,skret:0,pozaTorem:0};   // dodatkowy stan gracza
+
+function ustawNaTorze(a, s, lat){
+  const i = ((Math.round(s/DS)%N)+N)%N;
+  a.x = P[i].x + NR[i].x*lat; a.z = P[i].z + NR[i].z*lat;
+  a.kat = Math.atan2(T[i].z, T[i].x); a.idx = i; a.lat = lat;
+}
+function nowyWyscig(){
+  czas = 0; najlepsze = null; startOkr = 0; miejscaNaMecie = 0;
+  g.vx = g.vz = g.skret = 0; g.pozaTorem = 0;
+  auta.forEach(a=>{
+    const pole = a.gracz ? 4 : a.nr-1;
+    const s = -(7 + pole*7.5), lat = (pole%2 ? 3.2 : -3.2);
+    ustawNaTorze(a, s, lat);
+    a.v = 0; a.meta = null;
+    a.postep = s/DS;                       // w próbkach toru, ujemny przed linią
+    if(!a.gracz){
+      a.s = s; a.off = lat; a.offCel = lat;
+      a.talent = [0,.92,.96,.89,.99][a.nr] + (Math.random()-.5)*.03;
+      a.zmiana = 2+Math.random()*4;
+    }
+  });
+  kamPoz = null;
+  hud();
+}
+
+/* ---------- pozycja względem toru ---------- */
+function najblizszy(a, okno){
+  let best=a.idx, bd=1e9;
+  for(let k=-okno;k<=okno;k++){
+    const i=((a.idx+k)%N+N)%N, dx=a.x-P[i].x, dz=a.z-P[i].z, d=dx*dx+dz*dz;
+    if(d<bd){bd=d;best=i;}
+  }
+  return best;
+}
+function sledzGracza(a){
+  const stary = a.idx, nowy = najblizszy(a, 45);
+  let d = nowy-stary; if(d>N/2) d-=N; if(d<-N/2) d+=N;
+  a.idx = nowy; a.postep += d;
+  a.lat = (a.x-P[nowy].x)*NR[nowy].x + (a.z-P[nowy].z)*NR[nowy].z;
+  const wzdl = (a.x-P[nowy].x)*T[nowy].x + (a.z-P[nowy].z)*T[nowy].z;
+  return Math.hypot(a.lat, wzdl);
+}
+
+/* ---------- fizyka gracza ---------- */
+function ruchGracza(a, dt){
+  const jedzie = stan==='jazda';
+  const gaz = jedzie?klaw.gaz:0, ham = jedzie?klaw.ham:0, reczny = jedzie?klaw.reczny:0;
+  const kier = jedzie ? (klaw.prawo-klaw.lewo) : 0;
+  g.skret += (kier-g.skret)*Math.min(1, dt*(kier===0?9:6));
+
+  const fx=Math.cos(a.kat), fz=Math.sin(a.kat);
+  let vf = g.vx*fx + g.vz*fz;            // prędkość wzdłuż auta
+  let vl = -g.vx*fz + g.vz*fx;           // poślizg boczny
+  const odl = sledzGracza(a);
+  const naAsfalcie = Math.abs(a.lat) < POL+1.4 && odl < POL+3;
+  const vmax = naAsfalcie ? VMAX : 24;
+
+  if(gaz) vf += 24*(1-Math.max(0,vf)/VMAX*.8)*dt * (naAsfalcie?1:.6);
+  if(ham){ if(vf>.5) vf -= 46*dt; else vf -= 11*dt; }
+  if(reczny) vf -= Math.sign(vf)*Math.min(Math.abs(vf), 30*dt);
+  vf -= vf*(naAsfalcie?.12:.9)*dt;                       // opory
+  if(!gaz && !ham) vf -= Math.sign(vf)*Math.min(Math.abs(vf), 3*dt);
+  if(vf>vmax) vf -= Math.min(vf-vmax, 40*dt);
+  if(vf<-12) vf=-12;
+
+  const av = Math.abs(vf);
+  const tempo = Math.min(av/5,1) * Math.min(2.3, 34/Math.max(av,1)) * (reczny?1.35:1);
+  a.kat += g.skret*tempo*dt*(vf<0?-1:1);
+  const przycz = reczny ? 2.2 : (naAsfalcie ? 7.5 : 4);
+  vl *= Math.exp(-przycz*dt);
+
+  const nfx=Math.cos(a.kat), nfz=Math.sin(a.kat);
+  g.vx = nfx*vf - nfz*vl; g.vz = nfz*vf + nfx*vl;
+  a.x += g.vx*dt; a.z += g.vz*dt; a.v = vf;
+
+  g.pozaTorem = odl>40 ? g.pozaTorem+dt : 0;
+}
+function powrotNaTor(a){
+  ustawNaTorze(a, a.idx*DS, 0); g.vx=g.vz=0; a.v=0; g.pozaTorem=0;
+}
+
+/* ---------- rywale ---------- */
+function ruchRywala(a, dt){
+  if(stan==='odliczanie' || stan==='menu'){ return; }
+  const i = a.idx;
+  let cel = VLIM[(i+2)%N]*a.talent;
+  if(a.meta!==null) cel = Math.min(cel, 30);
+  // inne auta przed nami: omijaj albo zwolnij
+  for(const c of auta){
+    if(c===a) continue;
+    let ds = (c.postep-a.postep)*DS; ds = ((ds%DL)+DL)%DL; if(ds>DL/2) ds-=DL;
+    const clat = c.gracz ? c.lat : c.off;
+    if(ds>0 && ds<16 && Math.abs(clat-a.off)<2.7){
+      const strona = clat>0 ? -1 : 1;
+      a.offCel = Math.max(-POL+1.6, Math.min(POL-1.6, clat+strona*3.4));
+      if(ds<6.5) cel = Math.min(cel, Math.max(c.v-1, 4));
+    }
+  }
+  a.zmiana -= dt;
+  if(a.zmiana<0){ a.zmiana = 3+Math.random()*5; a.offCel = (Math.random()-.5)*(SZER-5); }
+  a.off += Math.max(-3.5*dt, Math.min(3.5*dt, a.offCel-a.off));
+  if(a.v<cel) a.v = Math.min(cel, a.v + 17*(1-a.v/(VMAX_AI*1.15))*dt);
+  else a.v = Math.max(cel, a.v - 30*dt);
+  a.s += a.v*dt; a.postep = a.s/DS;
+  const f = ((a.s/DS)%N+N)%N, i0=Math.floor(f), i1=(i0+1)%N, u=f-i0;
+  a.idx = i0; a.lat = a.off;
+  a.x = P[i0].x+(P[i1].x-P[i0].x)*u + NR[i0].x*a.off;
+  a.z = P[i0].z+(P[i1].z-P[i0].z)*u + NR[i0].z*a.off;
+  const tx=T[i0].x+(T[i1].x-T[i0].x)*u, tz=T[i0].z+(T[i1].z-T[i0].z)*u;
+  a.kat = Math.atan2(tz,tx);
+}
+function zderzenia(){
+  const p = auta[0], fx=Math.cos(p.kat), fz=Math.sin(p.kat);
+  for(const c of auta){
+    if(c.gracz) continue;
+    const dx=c.x-p.x, dz=c.z-p.z;
+    const wz = dx*fx+dz*fz, bok = -dx*fz+dz*fx;
+    const pw = 4.5-Math.abs(wz), pb = 2.05-Math.abs(bok);
+    if(pw<=0 || pb<=0) continue;
+    if(pb<pw){                               // otarcie bokiem
+      const k = Math.sign(bok)||1;
+      p.x -= -fz*k*pb*.6; p.z -= fx*k*pb*.6;
+      c.off += (((c.x-p.x)*NR[c.idx].x+(c.z-p.z)*NR[c.idx].z)>0?1:-1)*pb*.4;
+      c.off = Math.max(-POL+1.2, Math.min(POL-1.2, c.off)); c.offCel = c.off;
+      const vl = -g.vx*fz+g.vz*fx, vf = g.vx*fx+g.vz*fz;
+      const nvl = vl*k>0 ? -vl*.3 : vl;
+      g.vx = fx*vf*.985 - fz*nvl; g.vz = fz*vf*.985 + fx*nvl;
+    }else{                                   // uderzenie przód–tył
+      const k = Math.sign(wz)||1;
+      p.x -= fx*k*pw; p.z -= fz*k*pw;
+      const vf = g.vx*fx+g.vz*fz;
+      if(k>0 && vf>c.v){ const sr=(vf+c.v)/2; g.vx=fx*(sr-2); g.vz=fz*(sr-2); c.v=Math.min(sr+2, VMAX_AI); }
+      else if(k<0 && c.v>vf){ const sr=(vf+c.v)/2; c.v=Math.max(sr-2,0); g.vx=fx*(sr+1.5); g.vz=fz*(sr+1.5); }
+    }
+  }
+}
+
+/* ---------- kamera ---------- */
+let kamPoz = null, kamKat = 0;
+const cel3 = new THREE.Vector3();
+function kamera(dt){
+  const p = auta[0];
+  if(!kamPoz){ kamPoz = new THREE.Vector3(); kamKat = p.kat; dt = 1; }
+  let d = p.kat-kamKat; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI;
+  kamKat += d*Math.min(1, dt*5);
+  const odl = 9.5 + Math.abs(p.v)*.035, wys = 3.7;
+  const cx = p.x-Math.cos(kamKat)*odl, cz = p.z-Math.sin(kamKat)*odl;
+  kamPoz.set(cx, wys, cz); camera.position.copy(kamPoz);
+  cel3.set(p.x+Math.cos(p.kat)*6, 1.2, p.z+Math.sin(p.kat)*6); camera.lookAt(cel3);
+  const fov = 62 + Math.max(0,p.v)/VMAX*14;
+  if(Math.abs(fov-camera.fov)>.05){ camera.fov=fov; camera.updateProjectionMatrix(); }
+}
+
+/* ---------- HUD ---------- */
+const fmt = t => t==null ? '–:––.–' : Math.floor(t/60)+':'+(t%60<10?'0':'')+(Math.floor(t%60*10)/10).toFixed(1);
+function kolejnosc(){
+  return auta.slice().sort((a,b)=>{
+    if(a.meta!==null || b.meta!==null){ if(a.meta===null) return 1; if(b.meta===null) return -1; return a.meta-b.meta; }
+    return b.postep-a.postep;
+  });
+}
+function hud(){
+  if(!auta.length) return;
+  const p = auta[0];
+  $('h-poz').textContent = kolejnosc().indexOf(p)+1;
+  $('h-okr').textContent = Math.min(OKRAZENIA, Math.max(1, Math.floor(p.postep/N)+1));
+  $('h-czas').textContent = fmt(czas);
+  $('h-best').textContent = fmt(najlepsze);
+  $('h-v').textContent = Math.round(Math.abs(p.v)*3.6);
+}
+const kom = $('komunikat');
+function komunikat(tekst, maly){ kom.hidden = !tekst; kom.textContent = tekst||''; kom.classList.toggle('maly', !!maly); }
+
+// minimapa
+const mapa = $('mapa'), mg = mapa.getContext('2d');
+let mapaTlo = null, mSk=1, mOx=0, mOz=0;
+function rysujMape(){
+  const W=mapa.width, H=mapa.height;
+  if(!mapaTlo){
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+    for(const p of P){ x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);z0=Math.min(z0,p.z);z1=Math.max(z1,p.z); }
+    mSk = Math.min((W-36)/(x1-x0),(H-36)/(z1-z0));
+    mOx = W/2-(x0+x1)/2*mSk; mOz = H/2-(z0+z1)/2*mSk;
+    mapaTlo = document.createElement('canvas'); mapaTlo.width=W; mapaTlo.height=H;
+    const c = mapaTlo.getContext('2d');
+    c.lineJoin='round'; c.beginPath();
+    P.forEach((p,i)=> i ? c.lineTo(p.x*mSk+mOx,p.z*mSk+mOz) : c.moveTo(p.x*mSk+mOx,p.z*mSk+mOz));
+    c.closePath(); c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=7; c.stroke();
+    c.strokeStyle='#14171c'; c.lineWidth=3; c.stroke();
+    c.fillStyle='#fff'; c.fillRect(P[0].x*mSk+mOx-2, P[0].z*mSk+mOz-8, 4, 16);
+  }
+  mg.clearRect(0,0,W,H); mg.drawImage(mapaTlo,0,0);
+  for(let i=auta.length-1;i>=0;i--){
+    const a=auta[i];
+    mg.beginPath(); mg.arc(a.x*mSk+mOx, a.z*mSk+mOz, a.gracz?8:6, 0, 7);
+    mg.fillStyle=a.kolor; mg.fill();
+    if(a.gracz){ mg.lineWidth=3; mg.strokeStyle='#fff'; mg.stroke(); }
+  }
+}
+
+/* ---------- pętla ---------- */
+function meta(a){
+  if(a.meta!==null || a.postep < OKRAZENIA*N) return;
+  a.meta = czas; miejscaNaMecie++;
+  if(a.gracz) koniec();
+}
+function koniec(){
+  stan = 'meta';
+  const kol = kolejnosc(), p = auta[0], miejsce = kol.indexOf(p)+1;
+  $('meta-tytul').innerHTML = miejsce===1 ? 'Wygrana! <span>P1</span>' : 'Meta <span>P'+miejsce+'</span>';
+  $('meta-wyniki').innerHTML = kol.map((a,i)=>
+    `<tr class="${a.gracz?'ty':''}"><td>${i+1}</td><td><span class="kropka" style="background:${a.kolor}"></span>${a.nazwa}</td><td>${a.meta!==null?fmt(a.meta):'w trasie'}</td></tr>`).join('');
+  setTimeout(()=>{ $('ekran-meta').hidden=false; $('btn-jeszcze').focus(); }, 1400);
+}
+function krok(dt){
+  if(stan==='odliczanie'){
+    tOdl -= dt;
+    if(tOdl<=0){ stan='jazda'; komunikat('START'); setTimeout(()=>{ if(kom.textContent==='START') komunikat(''); }, 900); }
+    else komunikat(String(Math.ceil(tOdl)));
+  }
+  const p = auta[0];
+  if(stan==='jazda') czas += dt;
+  const okrPrzed = Math.floor(p.postep/N);
+  ruchGracza(p, dt);
+  for(const a of auta) if(!a.gracz) ruchRywala(a, dt);
+  zderzenia();
+  if(stan==='jazda'){
+    const okrPo = Math.floor(p.postep/N);
+    if(okrPo>okrPrzed && okrPo>=1){
+      const t = czas-startOkr; startOkr = czas;
+      if(najlepsze===null || t<najlepsze) najlepsze = t;
+    }
+    for(const a of auta) meta(a);
+    if(stan==='jazda'){
+      if(g.pozaTorem>.3) komunikat('Wróć na tor — naciśnij R', true);
+      else if(kom.classList.contains('maly')) komunikat('');
+    }
+  }
+  if(stan==='meta'){ g.vx*=1-Math.min(1,dt*.8); g.vz*=1-Math.min(1,dt*.8); }
+}
+let ostatni = 0, hudT = 0;
+function klatka(t){
+  requestAnimationFrame(klatka);
+  let dt = Math.min(.05, (t-ostatni)/1000 || 0); ostatni = t;
+  if(!auta.length){ renderer.render(scene,camera); return; }
+  const kroki = 2; for(let i=0;i<kroki;i++) krok(dt/kroki);
+  for(const a of auta){ a.grupa.position.set(a.x,0,a.z); a.grupa.rotation.y = -a.kat; }
+  auta[0].grupa.rotation.z = 0;
+  kamera(dt);
+  hudT += dt; if(hudT>.08){ hudT=0; hud(); }
+  rysujMape();
+  renderer.render(scene,camera);
+}
+
+/* ---------- sterowanie ---------- */
+const MAPA_KLAW = {ArrowUp:'gaz',KeyW:'gaz',ArrowDown:'ham',KeyS:'ham',ArrowLeft:'lewo',KeyA:'lewo',ArrowRight:'prawo',KeyD:'prawo',Space:'reczny'};
+window.addEventListener('keydown', e=>{
+  const k = MAPA_KLAW[e.code];
+  if(k){ klaw[k]=1; e.preventDefault(); }
+  if(e.code==='KeyR' && stan==='jazda') powrotNaTor(auta[0]);
+  if(e.code==='Enter'){
+    if(stan==='menu' && !$('ekran-start').hidden) start();
+    else if(stan==='meta' && !$('ekran-meta').hidden) start();
+  }
+});
+window.addEventListener('keyup', e=>{ const k=MAPA_KLAW[e.code]; if(k){ klaw[k]=0; e.preventDefault(); } });
+window.addEventListener('blur', ()=>{ for(const k in klaw) klaw[k]=0; });
+[['d-lewo','lewo'],['d-prawo','prawo'],['d-gaz','gaz'],['d-hamulec','ham']].forEach(([id,k])=>{
+  const b=$(id);
+  const on=e=>{ e.preventDefault(); klaw[k]=1; b.classList.add('wcisniety'); try{b.setPointerCapture(e.pointerId);}catch(_){} };
+  const off=e=>{ e.preventDefault(); klaw[k]=0; b.classList.remove('wcisniety'); };
+  b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off);
+  b.addEventListener('pointercancel',off); b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+function start(){
+  if(!auta.length) return;
+  $('ekran-start').hidden = true; $('ekran-meta').hidden = true;
+  nowyWyscig(); stan='odliczanie'; tOdl=3; canvas.focus();
+}
+$('btn-start').addEventListener('click', start);
+$('btn-jeszcze').addEventListener('click', start);
+
+/* ---------- start ---------- */
+camera.position.set(P[0].x-40, 14, P[0].z-26); camera.lookAt(P[0].x, 0, P[0].z);
+requestAnimationFrame(klatka);
+$('btn-start').disabled = true; $('btn-start').textContent = 'Wczytuję auto…';
+fetch('car.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(dane=>{
+  zbudujAuta(dane); nowyWyscig();
+  $('btn-start').disabled = false; $('btn-start').textContent = 'Start'; $('btn-start').focus();
+}).catch(()=>{ $('btn-start').textContent = 'Nie udało się wczytać auta — odśwież stronę'; });
+
+window.__gra = {auta, klaw, P, N, stan:()=>stan, czas:()=>czas};
+})();
+</script>
