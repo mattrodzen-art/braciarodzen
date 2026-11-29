@@ -38,7 +38,7 @@ body{background:var(--asfalt);color:var(--tekst);font-family:var(--font-tekst);o
 .w-flaga.niebieska{background:#2f7bff;animation:mig .6s steps(2,jump-none) infinite}
 @keyframes mig{from{opacity:1}to{opacity:.15}}
 .w-poz .kto{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--przygaszony)}
-.w-radio{position:absolute;top:12px;left:50%;transform:translateX(-50%);max-width:min(520px,44%);background:var(--panel);
+.w-radio{position:absolute;top:66px;left:50%;transform:translateX(-50%);max-width:min(520px,44%);background:var(--panel);
   border-bottom:3px solid var(--zespol);padding:6px 14px 8px;font-family:var(--font-tekst);font-size:1rem;line-height:1.3;text-align:center}
 .w-radio b{display:block;font-family:var(--font-hud);font-size:.68rem;letter-spacing:.16em;color:var(--przygaszony);font-weight:500}
 .w-kom{position:absolute;left:0;right:0;top:36%;text-align:center;font-weight:800;font-size:clamp(1.4rem,4.5vw,2.2rem);
@@ -77,7 +77,7 @@ body.trzy #zegar{top:calc(50% + 14px)}
 body.trzy #komentarz{top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:calc(50% + 16px);transform:none;max-width:calc(50% - min(260px,24vw) - 48px)}
 .widok{box-shadow:inset 0 0 0 1px #000}
 
-#flaga{position:fixed;z-index:3;top:calc(104px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+#flaga{position:fixed;z-index:3;top:calc(150px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
   font-family:var(--font-hud);font-weight:800;font-size:1.25rem;letter-spacing:.1em;text-transform:uppercase;
   padding:5px 18px;white-space:nowrap;pointer-events:none;color:#111;background:var(--ostrz)}
 #flaga.czerwona{background:#e0241c;color:#fff} #flaga.zielona{background:#2fae58;color:#fff}
@@ -185,7 +185,7 @@ table.wyniki{width:100%;border-collapse:collapse;font-family:var(--font-hud);fon
 <div class="zaslona" id="ekran-start">
   <div class="karta">
     <h1>Grand Prix <span>Zatoki</span></h1>
-    <p>Sezon na czterech torach ze skoczniami. Wybierz samochód, formułę albo motor. Monitory przy torze i kwadracik przy pozycji pokazują flagę: zielona — jedź, żółta — zwolnij, czerwona — zatrzymaj się, bo dostaniesz karę. Boks jest po prawej stronie przed linią startu.</p>
+    <p>Sezon na czterech torach ze skoczniami. Wybierz samochód, formułę albo motor. Kwadracik przy pozycji i monitory przy torze pokazują flagę: zielona — jedź, żółta — zwolnij, czerwona — zatrzymaj się. Za najechanie na rywala, zajechanie drogi i jazdę na czerwonej są kary w boksie. Boks jest po prawej stronie przed linią startu.</p>
     <div class="rzad">
       <div><h2>Gracze</h2><div class="wybor" id="w-gracze"></div></div>
       <div><h2>Okrążenia</h2><div class="wybor" id="w-okr"></div></div>
@@ -254,6 +254,9 @@ const TORY = [
   {nazwa:'Stadion', motyw:'park',
    pkt:[[0,-220],[240,-220],[380,-170],[430,-50],[380,70],[260,110],[200,200],[260,300],[200,390],[60,400],[-40,320],[-20,210],[-120,140],
     [-240,190],[-300,300],[-420,290],[-470,170],[-420,50],[-300,0],[-290,-110],[-400,-160],[-380,-230],[-200,-220]]},
+  {nazwa:'Drift Arena', motyw:'arena', skocznie:0,
+   pkt:[[0,-300],[300,-300],[450,-250],[480,-120],[380,-40],[250,-80],[150,-10],[180,110],[320,150],[460,220],[440,360],[300,420],[160,360],[100,240],
+    [-20,200],[-120,280],[-100,400],[-240,450],[-380,380],[-360,240],[-240,160],[-260,40],[-400,20],[-500,-80],[-460,-220],[-340,-290],[-180,-300]]},
   {nazwa:'Arena Skoków', motyw:'arena', skocznie:9,
    pkt:[[0,-300],[350,-300],[480,-240],[480,-140],[350,-80],[-250,-80],[-380,-20],[-380,80],[-250,140],[350,140],[480,200],[480,300],[350,360],
     [-350,360],[-520,300],[-560,100],[-560,-150],[-480,-270],[-350,-300]]}
@@ -268,6 +271,7 @@ const MOTYWY = {
 // rodzaje pojazdów: wymiary do zderzeń i mnożniki fizyki
 const TYPY = {
   auto:   {nazwa:'Samochód',      dl:4.95, sz:2.1, moc:1,    grip:1,    ham:1,   opor:1,   wytrz:1,   drift:1,   skok:1,   ai:1,    wys:1.25, kam:[-.3,1.14,-.34]},
+  drift:  {nazwa:'Driftowóz',     dl:4.95, sz:2.2, moc:1.3,  grip:.96,  ham:1,   opor:1.05,wytrz:1.15,drift:1.5,  skok:1,   ai:1,    wys:1.25, kam:[-.3,1.14,-.34], prog:.06, bok:.4},
   formula:{nazwa:'Formuła',       dl:5.3,  sz:1.95,moc:1.25, grip:1.4,  ham:1.45,opor:.9,  wytrz:.7,  drift:.3,  skok:.9,  ai:1.03, wys:.95,  kam:[.82,.9,0]},
   motor:  {nazwa:'Motor',         dl:2.3,  sz:.95, moc:1.2,  grip:.94,  ham:.9,  opor:1.05,wytrz:.55, drift:.55, skok:1.15,ai:1,    wys:.6,   kam:[.44,1.5,0]}
 };
@@ -568,7 +572,7 @@ function zbudujTor(def){
   }
   // skocznie na najprostszych odcinkach, z dala od alei serwisowej (na arenie jest ich dużo i są różnej wysokości)
   SKOCZNIE = [];
-  const ileS = def.skocznie || 2, arena = ileS>2, kandS = [], WYS = [1.3,1.9,2.6,1.5,3.0,1.4,2.2,1.7,2.8];
+  const ileS = def.skocznie!=null ? def.skocznie : 2, arena = ileS>2, kandS = [], WYS = [1.3,1.9,2.6,1.5,3.0,1.4,2.2,1.7,2.8];
   for(let i=0;i<N;i+=20){ const r=rel(i); if(r>PZ0-160 && r<PZ1+(arena?200:320)) continue; if(wTunelu(i)||wTunelu(i+120)) continue;
     let mx=0; for(let k=(arena?-30:-80);k<=(arena?150:230);k+=10) mx=Math.max(mx,KRZ[((i+k)%N+N)%N]); kandS.push([mx,i]); }
   kandS.sort((a,b)=>a[0]-b[0]);
@@ -686,6 +690,7 @@ const WARIANTY = [
   {sx:1.05,sy:.98, sz:1,    skrzydlo:1, silnik:1, wzor:7}
 ];
 const WAR_STD = {sx:1, sy:1, sz:1, skrzydlo:1, silnik:0, wzor:0};
+const WAR_DRIFT = {sx:1, sy:.92, sz:1.06, skrzydlo:1, silnik:1, wzor:3};      // driftowóz: niski, szeroki, z wielkim skrzydłem
 function lakier(c1, c2, wzor){
   const m = new THREE.MeshStandardMaterial({color:c1, metalness:.55, roughness:.24});
   m.onBeforeCompile = sh => {
@@ -791,7 +796,7 @@ function zbudujPojazd(zesp, W, typ){
   if(typ==='formula') b = zbudujZBryl(zesp, SZ_FORM, false);
   else if(typ==='motor') b = zbudujZBryl(zesp, SZ_MOTOR, true);
   else{
-    b = zbudujBolid(zesp, W);
+    b = zbudujBolid(zesp, typ==='drift' ? WAR_DRIFT : W);
     if(typ==='monster'){                       // nadwozie wysoko na wielkich kołach
       b.kad.position.y = 1.0;
       for(const k of b.kola){ const p = k.piasta.position; p.set(Math.sign(p.x)*1.55, .85, Math.sign(p.z)*1.32); k.obr.scale.setScalar(2.5); k.sz *= 2.5; k.r = .85; }
@@ -859,7 +864,7 @@ function ustawStawke(){
       x:0,z:0,kat:0,v:0, idx:0, postep:0, lat:0, h:null});
     if(gracz>=0){
       a.h = {id:gracz, a, klaw:{gaz:0,ham:0,lewo:0,prawo:0}, cam:new THREE.PerspectiveCamera(64,1,.12,2000), kamTryb:0};
-      if(a.typN==='auto' || a.typN==='monster'){ const k = kokpit(a.kad, a.m1); a.kier = k.obr; a.kokpitG = k.g; }
+      if(a.typN==='auto' || a.typN==='drift'){ const k = kokpit(a.kad, a.m1); a.kier = k.obr; a.kokpitG = k.g; }
       a.kierowca = ust.gracze>1 ? 'Gracz '+(gracz+1) : 'Ty';
       ludzie[gracz] = a.h;
     }
@@ -929,37 +934,51 @@ function ruchLawety(dt){
   sc.grupa.position.set(sc.x,0,sc.z); sc.grupa.rotation.y = -sc.kat;
   for(const k of sc.kola) k.obr.rotation.z -= sc.v*dt/.46;
 }
+// samochód bezpieczeństwa: wyjeżdża z alei serwisowej po słabszym wypadku i prowadzi stawkę, aż laweta zabierze wrak
+const sb = {grupa:new THREE.Group(), swiatlo:new THREE.MeshBasicMaterial({color:0xffa000}), sc:true, kierowca:'samochód bezpieczeństwa', h:null, dnf:false, usuniety:true, aktywny:false,
+  x:0,z:0,kat:0,v:0,s:0,off:0,offCel:0,idx:0,lat:0,postep:0,faza:'',t:0, pit:0, typ:null, kola:[]};
+sb.grupa.visible = false; scene.add(sb.grupa);
+function zbudujSB(){
+  sb.typ = TYPY.auto;
+  const b = zbudujBolid({c1:0xdfe3e8, c2:0xf2b61c}, {sx:1, sy:1, sz:1, skrzydlo:0, silnik:0, wzor:7}); b.cien.visible = false; sb.grupa.add(b.grupa); sb.kola = b.kola; sb.stopMat = b.stopMat;
+  const belka = new THREE.Mesh(geoPudlo, matKarbon); belka.scale.set(.3,.08,1.2); belka.position.set(-.5,1.3,0); sb.grupa.add(belka);
+  for(const s of [-1,1]){ const l = new THREE.Mesh(geoPudlo, sb.swiatlo); l.scale.set(.26,.13,.42); l.position.set(-.5,1.4,s*.36); sb.grupa.add(l); }
+}
+function wszyscy(){ return (sc.aktywny || sb.aktywny) ? auta.concat(sc.aktywny ? [sc] : [], sb.aktywny ? [sb] : []) : auta; }
 function wyjazdSC(){
-  neutral = 'sc'; sc.aktywny = true; sc.usuniety = false; sc.grupa.visible = true; sc.faza = 'prowadzi'; sc.t = 0; sc.v = 25; sc.off = 0;
-  sc.s = (N + PZ1 + 10)*DS; sc.idx = PZ1+10; sc.postep = sc.s/DS;
-  // wyjeżdża przed liderem, jeśli ten jest blisko wyjazdu z alei
+  neutral = 'sc'; sb.aktywny = true; sb.usuniety = false; sb.grupa.visible = true; sb.faza = 'prowadzi'; sb.t = 0; sb.v = 16;
+  sb.s = (N + PW1 - 40)*DS; sb.off = PITLAT; sb.offCel = PITLAT; sb.idx = ((PW1-40)%N+N)%N; sb.postep = sb.s/DS;
   flaga('sc');
-  komentarz(los(['Na tor wyjeżdża samochód bezpieczeństwa! Stawka się zbije, różnice znikają.','Żółte flagi i samochód bezpieczeństwa na torze. To zmienia cały wyścig!']), true);
-  for(const h of ludzie) if(!h.koniec) radio(h, 'Samochód bezpieczeństwa. Zwolnij, nie wyprzedzaj. Dobry moment na boks.', false);
+  komentarz(los(['Z alei serwisowej wyjeżdża samochód bezpieczeństwa! Stawka się zbije, różnice znikają.','Żółte flagi na całym torze i samochód bezpieczeństwa przed stawką. To zmienia cały wyścig!']), true);
+  for(const h of ludzie) if(!h.koniec) radio(h, 'Samochód bezpieczeństwa na torze. Zwolnij i nie wyprzedzaj. To dobry moment na boks.', true);
 }
 function zjazdSC(){
-  sc.aktywny = false; sc.usuniety = true; sc.grupa.visible = false; neutral = 'zielona';
+  sb.aktywny = false; sb.usuniety = true; sb.grupa.visible = false; neutral = 'zielona';
   flaga('zielona');
   komentarz(los(['Samochód bezpieczeństwa zjechał, zielona flaga i znowu się ścigamy!','Zielona flaga! Wracamy do walki!']), true);
-  for(const h of ludzie) if(!h.koniec) radio(h, 'Zielona flaga, pełna moc, atakuj!');
+  for(const h of ludzie) if(!h.koniec) radio(h, 'Zielona flaga, pełna moc, atakuj!', true);
 }
 function ruchSC(dt){
-  if(!sc.aktywny) return;
-  sc.t += dt;
-  sc.swiatlo.color.setHex(Math.floor(sc.t*5)%2 ? 0xffa000 : 0x553300);
-  if(sc.faza==='prowadzi' && sc.t>42){ sc.faza = 'zjazd'; komentarz('Samochód bezpieczeństwa zjeżdża w tym okrążeniu. Przygotujcie się na restart!');
+  if(!sb.aktywny) return;
+  sb.t += dt;
+  sb.swiatlo.color.setHex(Math.floor(sb.t*6)%2 ? 0xffb000 : 0x4a3000);
+  const r0 = rel(sb.idx);
+  if(sb.faza==='prowadzi' && sb.t>20 && !sc.aktywny && !auta.some(a=>a.dnf && !a.usuniety)){ sb.faza = 'zjazd';
+    komentarz('Tor jest czysty. Samochód bezpieczeństwa zjeżdża w tym okrążeniu, przygotujcie się na restart!');
     for(const h of ludzie) if(!h.koniec) radio(h, 'Samochód bezpieczeństwa zjeżdża w tym okrążeniu. Dogrzej opony.'); }
-  const cel = Math.min(sc.faza==='zjazd' ? 60 : 30, VLIM[sc.idx]*.8);
-  sc.v += Math.max(-20*dt, Math.min(9*dt, cel-sc.v));
-  sc.s += sc.v*dt; sc.postep = sc.s/DS;
-  const f = ((sc.s/DS)%N+N)%N, i0=Math.floor(f), i1=(i0+1)%N, u=f-i0;
-  const stary = rel(sc.idx);
-  sc.idx = i0;
-  sc.x = P[i0].x+(P[i1].x-P[i0].x)*u; sc.z = P[i0].z+(P[i1].z-P[i0].z)*u;
-  sc.kat = Math.atan2(T[i0].z+(T[i1].z-T[i0].z)*u, T[i0].x+(T[i1].x-T[i0].x)*u);
-  sc.grupa.position.set(sc.x,0,sc.z); sc.grupa.rotation.y = -sc.kat;
-  if(sc.kola) for(const k of sc.kola) k.obr.rotation.z -= sc.v*dt/.34;
-  if(sc.faza==='zjazd' && stary<PZ0 && rel(i0)>=PZ0) zjazdSC();
+  sb.offCel = (r0>PW1+4 || r0<PW0) ? 0 : sb.off;
+  if(sb.faza==='zjazd' && r0>=PZ0+10 && r0<PW0) sb.offCel = PITLAT;       // zjazd do alei
+  sb.off += Math.max(-4*dt, Math.min(4*dt, sb.offCel-sb.off));
+  const cel = Math.min(sb.faza==='zjazd' ? 52 : 30, VLIM[sb.idx]*.85);
+  sb.v += Math.max(-20*dt, Math.min(8*dt, cel-sb.v));
+  sb.s += sb.v*dt; sb.postep = sb.s/DS;
+  const f = ((sb.s/DS)%N+N)%N, i0=Math.floor(f), i1=(i0+1)%N, u=f-i0;
+  sb.idx = i0; sb.lat = sb.off;
+  sb.x = P[i0].x+(P[i1].x-P[i0].x)*u + NR[i0].x*sb.off; sb.z = P[i0].z+(P[i1].z-P[i0].z)*u + NR[i0].z*sb.off;
+  sb.kat = Math.atan2(T[i0].z+(T[i1].z-T[i0].z)*u, T[i0].x+(T[i1].x-T[i0].x)*u);
+  sb.grupa.position.set(sb.x,0,sb.z); sb.grupa.rotation.y = -sb.kat;
+  for(const k of sb.kola) k.obr.rotation.z -= sb.v*dt/.34;
+  if(sb.faza==='zjazd' && r0<PW0+10 && rel(i0)>=PW0+10) zjazdSC();
 }
 const flagaEl = $('flaga'); let tFlaga = 0;
 function flaga(typ){
@@ -980,7 +999,8 @@ function budujWidoki(){
     d.innerHTML = `<div class="w-poz"><i class="w-flaga zielona" data-k="fl"></i>${ust.gracze>1?`<span class="kto">Gracz ${i+1}</span>`:''}
         <div><div class="etykieta">Pozycja</div><div class="wartosc"><span data-k="poz">–</span><small>/20</small></div></div>
         <div><div class="etykieta">Okrążenie</div><div class="wartosc"><span data-k="okr">1</span><small>/${ust.okr}</small></div></div>
-        <div><div class="etykieta">Najlepsze</div><div class="wartosc" data-k="best">–:––.–</div></div></div>
+        <div><div class="etykieta">Najlepsze</div><div class="wartosc" data-k="best">–:––.–</div></div>
+        <div><div class="etykieta">Drift</div><div class="wartosc" data-k="dr">0</div></div></div>
       <div class="w-radio" data-k="radio" hidden></div>
       <div class="w-kom" data-k="kom" hidden></div>
       <div class="w-pit" data-k="pit" hidden></div>
@@ -1003,12 +1023,12 @@ function hud(){
   for(const h of ludzie){
     const a = h.a, e = h.el, av = Math.abs(a.v);
     e.okr.textContent = Math.min(ust.okr, Math.max(1, Math.floor(a.postep/N)+1));
-    e.best.textContent = fmt(h.best);
+    e.best.textContent = fmt(h.best); e.dr.textContent = Math.round(h.driftPkt||0);
     e.v.textContent = Math.round(av*3.6);
     e.bieg.textContent = a.v<-.5 ? 'R' : (av<.5 ? 'N' : bieg(av)+1);
     const sb = 1-a.uszk/100; e.pb.style.width = (sb*100)+'%'; e.pb.style.background = kolPaska(sb);
     e.po.style.width = (a.opony*100)+'%'; e.po.style.background = kolPaska(a.opony);
-    e.lim.hidden = !(h.limiter || h.kara>0); e.lim.textContent = h.limiter ? 'LIMITER 80' : 'KARA +'+h.kara+' s';
+    e.lim.hidden = !(h.limiter || neutral==='sc' || h.kara>0); e.lim.textContent = h.limiter ? 'LIMITER 80' : (neutral==='sc' ? 'SAMOCHÓD BEZPIECZEŃSTWA' : 'KARA +'+h.kara+' s');
     e.pit.hidden = !(h.pitT>0); if(h.pitT>0) e.pit.innerHTML = 'PIT STOP '+(h.pitDl-h.pitT).toFixed(1)+' s';
     if(h.tKom>0){ h.tKom -= .07; if(h.tKom<=0) e.kom.hidden = true; }
     if(h.tRadio>0){ h.tRadio -= .07; if(h.tRadio<=0) e.radio.hidden = true; }
@@ -1039,10 +1059,10 @@ function flagi(){
     zaznacz(c.idx);
   }
   for(const h of ludzie){
-    const a = h.a; let st = neutral==='czerwona' ? 2 : (zolte[sektor(a.idx)] ? 1 : 0);
+    const a = h.a; let st = neutral==='czerwona' ? 2 : (neutral==='sc' || zolte[sektor(a.idx)] ? 1 : 0);
     if(st===0 && stan==='jazda') for(const c of auta){ if(c===a || c.dnf || c.usuniety) continue;       // niebieska: dubluje cię szybszy
       if(c.postep-a.postep>N*.85){ const ds = przodem(c,a); if(ds>0 && ds<45){ st = 3; break; } } }
-    if(st===1 && h.flSt!==1 && stan==='jazda' && czas-h.tZolta>12 && !h.koniec){ h.tZolta = czas; radio(h, 'Wjechałeś w żółty sektor. Zwolnij, na torze leżą odłamki albo stoi wrak.', true); }
+    if(st===1 && h.flSt!==1 && neutral==='zielona' && stan==='jazda' && czas-h.tZolta>12 && !h.koniec){ h.tZolta = czas; radio(h, 'Wjechałeś w żółty sektor. Zwolnij, na torze leżą odłamki albo stoi wrak.', true); }
     if(st===3 && h.flSt!==3 && !h.koniec) radio(h, 'Niebieska flaga, przepuść szybszego.');
     h.flSt = st;
     h.el.fl.className = 'w-flaga ' + ['zielona','zolta','czerwona','niebieska'][st];
@@ -1172,6 +1192,11 @@ function wybuch(a){
   const x = a.x, z = a.z;
   efektWybuchu(x,z,true); dzwiekHuk(1.4); setTimeout(()=>dzwiekHuk(.5), 180);
   for(const h of ludzie) if(Math.hypot(h.a.x-x,h.a.z-z)<110) h.wstrzas = 1;
+  a.dnf = true; a.usuniety = true;
+  for(const c of auta){ if(c===a || c.dnf || c.usuniety) continue;        // fala uderzeniowa: im bliżej, tym większe szkody
+    const dx = c.x-x, dz = c.z-z, d = Math.hypot(dx,dz); if(d>=15) continue;
+    const moc = 1-d/15; uderzenie(c, 6+11*moc, c.x-dx*.3, c.z-dz*.3, (dx*Math.cos(c.kat)+dz*Math.sin(c.kat))>0 ? 'tyl' : 'przod');
+    if(c.h){ c.h.vx += dx/(d||1)*9*moc; c.h.vz += dz/(d||1)*9*moc; } else c.v *= 1-.4*moc; }
   for(const k of a.kola){ const kat = Math.random()*6.283, v = 7+Math.random()*12;
     odlamek(x,.6,z, matOpona, (k.r||.34)/.34,(k.r||.34)/.34,k.sz, Math.cos(kat)*v, 6+Math.random()*7, Math.sin(kat)*v, geoOpona); }
   for(let i=0;i<22;i++){ const kat = Math.random()*6.283, v = 4+Math.random()*16;
@@ -1393,14 +1418,14 @@ function naPole(a, pole, okrBaza){
 }
 function nowyWyscig(){
   czas = 0; najlepszeWysc = null; wynikiZa = -1; neutral = 'zielona'; restart = false; ostWraki = []; lider = null;
-  sc.aktywny = false; sc.usuniety = true; sc.grupa.visible = false;
+  sc.aktywny = false; sc.usuniety = true; sc.grupa.visible = false; sb.aktywny = false; sb.usuniety = true; sb.grupa.visible = false;
   for(const a of auta){ if(a.grupa.parent!==scene) scene.add(a.grupa); a.grupa.scale.setScalar(1); a.naLawecie = false; a.plonie = 0; a.wybuchnie = false; a.wybuchZa = 0; a.uciekl = false; a.cien.visible = !cienie; }
   flagaEl.hidden = true; $('komentarz').hidden = true; $('przerwa').hidden = true;
   wyczyscCzastki();
   planWyp = {prog:(.45 + Math.random()*Math.max(.3, ust.okr-1.5))*N, podwojny:Math.random()<.45, gotowe:false};
   // pola startowe: rywale według formy dnia, gracze w środku stawki
   const ai = auta.filter(a=>!a.h);
-  ai.forEach(a=>{ a.talent = a.bazaTalent + (Math.random()-.5)*.03; });
+  ai.forEach(a=>{ a.talent = Math.min(1.02, a.bazaTalent + .05 + (Math.random()-.5)*.03); });
   ai.sort((a,b)=>b.talent-a.talent);
   const polaLudzi = [9,10,11].slice(0, ust.gracze); let k = 0;
   for(let pole=0; pole<20; pole++){
@@ -1408,7 +1433,7 @@ function nowyWyscig(){
     a.meta = null; a.dnf = false; a.usuniety = false; a.tDnf = 0; a.grupa.visible = true; a.kozl = null; a.y = 0; a.vy = 0; a.lot = false; a.naRampie = 0;
     naprawa(a); naPole(a, pole, 0);
     if(a.h){
-      Object.assign(a.h, {kara:0, karaInfo:false, flSt:0, tZolta:-99, koniec:false, startOkr:0, best:null, pomin:false, poz:pole+1, pozKand:pole+1, tPoz:0, tKom:0, tRadio:0, ostrzOpony:false, ostrzBox:false, pitDl:0});
+      Object.assign(a.h, {driftPkt:0, tKara:-9, kara:0, karaInfo:false, flSt:0, tZolta:-99, koniec:false, startOkr:0, best:null, pomin:false, poz:pole+1, pozKand:pole+1, tPoz:0, tKom:0, tRadio:0, ostrzOpony:false, ostrzBox:false, pitDl:0});
       if(a.h.el){ a.h.el.kom.hidden = a.h.el.radio.hidden = a.h.el.pit.hidden = true; }
     }else a.planPit = ust.okr>=6 ? 2+Math.floor(Math.random()*(ust.okr-3)) : -1;
   }
@@ -1457,7 +1482,7 @@ function uderzenie(a, sila, x, z, strefa){
   iskry(x,z, Math.min(14, 3+sila|0), v[0], v[1]);
   if(a.h){ dzwiekHuk(sila/40); a.h.wstrzas = Math.min(1, sila/25); }
   if(dbg.bezUszkodzen || stan!=='jazda') return;
-  const ile = (sila-4)*(a.h?1.7:3.6)/a.typ.wytrz, st = strefa==='tyl' ? 'tyl' : 'przod';   // gracze są wytrzymalsi od rywali
+  const ile = (sila-4)*(a.h?1.7:2.9)/a.typ.wytrz, st = strefa==='tyl' ? 'tyl' : 'przod';   // gracze są wytrzymalsi od rywali
   a.uszk = Math.min(100, a.uszk + ile);
   wgniec(a, x, z, sila);
   a.strefy[st] += ile; if(a.strefy[st]>=32) strata(a, st);                      // najpierw wgniecenia, potem odpada część
@@ -1476,7 +1501,8 @@ function wrak(a, cicho){
     v[0]*.5+(Math.random()-.5)*14, 3+Math.random()*6, v[1]*.5+(Math.random()-.5)*14);
   { const szyb = Math.hypot(v[0],v[1]);
     // mocna kraksa: dachowanie i wybuch; słaba: auto zjeżdża na pobocze i się pali, aż zabierze je laweta
-    if(szyb>=20){ a.kozl = {y:a.y||0, vy:Math.min(10, 3+szyb*.11), rot:0, rv:(Math.random()<.5?-1:1)*Math.min(11, 3+szyb*.16), lat:(Math.random()-.5)*Math.min(16, szyb*.35), poza:false, koniec:false}; a.wybuchnie = true; }
+    if(kontaktAut && szyb>=12){ a.kozl = null; a.odrazu = true; }       // zderzenie dwóch aut przy prędkości: wybuch od razu
+    else if(szyb>=20){ a.kozl = {y:a.y||0, vy:Math.min(10, 3+szyb*.11), rot:0, rv:(Math.random()<.5?-1:1)*Math.min(11, 3+szyb*.16), lat:(Math.random()-.5)*Math.min(16, szyb*.35), poza:false, koniec:false}; a.wybuchnie = true; }
     else { a.kozl = null; a.plonie = 1; a.bok = (a.h ? a.lat : a.off)>0 ? 1 : -1; }
     a.lot = false; a.y = 0; a.kad.rotation.z = 0; }
   if(a.ekipa) a.ekipa.visible = false;
@@ -1494,19 +1520,31 @@ function wrak(a, cicho){
     }
   }
   incydent(a);
+  if(a.odrazu){ wybuch(a); a.odrazu = false; }
 }
 // każda kraksa zatrzymuje wyścig: chwila na rozwój wypadku, potem powtórka i wznowienie z miejsca
 let kraksa = null, powt = null, tLampa = .75, recT = 0;
 const nagranie = [];
 function incydent(a){
   if(stan!=='jazda') return;
+  const mocny = a.wybuchnie || a.odrazu;
+  if(!mocny && !kraksa){ if(neutral==='zielona') wyjazdSC(); return; }      // słabszy wypadek: auto płonie na poboczu, wyjeżdża samochód bezpieczeństwa
   if(!kraksa){
     kraksa = {t:5.5, lista:[], idx:a.idx, lat:a.h ? a.lat : a.off};
     neutral = 'czerwona'; flaga('czerwona');
+    sb.aktywny = false; sb.usuniety = true; sb.grupa.visible = false;
     for(const h of ludzie) if(!h.koniec && h.a!==a) radio(h, 'Czerwona flaga! Zatrzymaj się natychmiast, inaczej dostaniesz karę.', true);
   }
   kraksa.lista.push(a);
 }
+// kary za jazdę: najechanie na tył, zajechanie drogi, spowodowanie wypadku
+function karaZa(h, sek, powod){
+  if(stan!=='jazda' || !h || h.koniec || czas-h.tKara<5) return;
+  h.tKara = czas; h.kara = (h.kara||0)+sek;
+  komunikat(h, `Kara +${sek} s: ${powod}`, true, 3.5);
+  radio(h, `Kara ${sek} sekund za ${powod}. Odbędziesz ją przy postoju w boksie.`, true);
+}
+let kontaktAut = false;
 function nagraj(){
   const n = auta.length, d = new Float32Array(n*6), m = new Uint8Array(n);
   auta.forEach((a,i)=>{ const g = a.grupa, o = i*6;
@@ -1569,7 +1607,7 @@ function zaplanowanyWypadek(){
     komentarz(`Kontakt! ${a.kierowca} i ${b.kierowca} zderzają się przy pełnej prędkości! Oba auta rozbite!`, true);
     radioWszyscy(`Duży wypadek przed tobą, ${a.kierowca} i ${b.kierowca}. Uważaj na odłamki.`);
     b.s = a.s - 6; b.off = a.off + bok*-2;
-    wrak(a, true); wrak(b, true);
+    kontaktAut = true; wrak(a, true); wrak(b, true); kontaktAut = false;
   }else wrak(a);
 }
 
@@ -1630,7 +1668,7 @@ function ruchGracza(a, dt){
   if(h.limiter && vf>22.2) vf -= Math.min(vf-22.2, 70*dt);
   if(neutral==='sc' && jedzie && !h.limiter){      // neutralizacja: wolno i bez wyprzedzania
     let lim = 45;
-    for(const c of auta.concat(sc)){ if(c===a || c.usuniety || c.dnf || c.pit>=2) continue;
+    for(const c of auta.concat(sc, sb)){ if(c===a || c.usuniety || c.dnf || c.pit>=2) continue;
       const ds = przodem(a,c); if(ds>0 && ds<34) lim = Math.min(lim, ds<13 ? Math.max(c.v-1,4) : c.v+5); }
     if(vf>lim) vf -= Math.min(vf-lim, 34*dt);
   }
@@ -1638,11 +1676,12 @@ function ruchGracza(a, dt){
 
   const av = Math.abs(vf);
   // gaz w zakręcie zrywa przyczepność tylnych kół: auto idzie bokiem
-  const drift = (gaz && vf>9 ? 1 : 0) * Math.max(0,(Math.abs(h.skret)-.5)/.5) * Math.max(0, Math.min(1,(54-av)/20)) * T.drift;
+  const prog = T.prog!=null ? T.prog : .3;
+  const drift = Math.min(1.12, (gaz && vf>7 ? 1 : 0) * Math.max(0,(Math.abs(h.skret)-prog)/(1-prog)) * Math.max(.5, Math.min(1,(95-av)/50)) * T.drift);
   const tempo = Math.min(av/4,1) * Math.min(2.2, aBok(av)*T.grip*przOpon*przAero/Math.max(av,1)) * (1+.45*drift) * (a.lot?.1:1) * (h.wheelie?.3:1);     // na tylnym kole prawie nie da się skręcać
   a.kat += (h.skret*tempo + (a.sciaga||0)*Math.min(av/30,1))*dt*(vf<0?-1:1);
-  vl *= Math.exp(-(7.2*przOpon*przAero*(1-.8*drift))*(a.lot?0:1)*dt);
-  if(jedzie && Math.abs(vl)>2.6 && av>8){ slad(a, Math.cos(a.kat), Math.sin(a.kat)); if(Math.random()<dt*22) dym(a.x-Math.cos(a.kat)*1.4, a.z-Math.sin(a.kat)*1.4, 0xd4d4d4); }
+  vl *= Math.exp(-(7.2*(T.bok||1)*przOpon*przAero*(1-.8*drift))*(a.lot?0:1)*dt);
+  if(jedzie && Math.abs(vl)>2.6 && av>8){ h.driftPkt += Math.abs(vl)*dt*8; slad(a, Math.cos(a.kat), Math.sin(a.kat)); if(Math.random()<dt*22) dym(a.x-Math.cos(a.kat)*1.4, a.z-Math.sin(a.kat)*1.4, 0xd4d4d4); }
 
   const nfx=Math.cos(a.kat), nfz=Math.sin(a.kat);
   h.vx = nfx*vf - nfz*vl; h.vz = nfz*vf + nfx*vl;
@@ -1721,7 +1760,7 @@ function ruchRywala(a, dt){
       if(r>PW1){ a.pit = 0; a.obsl = false; a.offCel = POL-3; a.zmiana = 3; }
     }
     if(a.pit<2){
-      for(const c of (sc.aktywny ? auta.concat(sc) : auta)){
+      for(const c of wszyscy()){
         if(c===a || c.usuniety || c.pit>=2 || (c.kozl && c.kozl.poza)) continue;
         const ds = przodem(a,c), clat = c.h ? c.lat : c.off, stoi = c.v<6;
         if(neutral==='sc' && !c.dnf){                // za samochodem bezpieczeństwa: gęsiego, bez wyprzedzania
@@ -1766,7 +1805,7 @@ function ruchRywala(a, dt){
   else if(a.v>2) a.kat += dt*2.2;                    // rozbity bolid obraca się, zanim stanie
 }
 function kolizjeRywali(){
-  const L = auta.filter(a=>!a.h && !a.usuniety && a.pit<2 && !(a.kozl && a.kozl.poza)); if(sc.aktywny) L.push(sc);
+  const L = auta.filter(a=>!a.h && !a.usuniety && a.pit<2 && !(a.kozl && a.kozl.poza)); if(sc.aktywny) L.push(sc); if(sb.aktywny) L.push(sb);
   for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++){
     const a = L[i], b = L[j], ds = przodem(a,b);
     const DLp = (a.typ.dl+b.typ.dl)/2, SZp = (a.typ.sz+b.typ.sz)/2;
@@ -1784,7 +1823,7 @@ function kolizjeRywali(){
       if(!(tyl.dnf||tyl.sc)){ tyl.s -= pL; tyl.postep = tyl.s/DS; }
       else if(!(prz.dnf||prz.sc)){ prz.s += pL; prz.postep = prz.s/DS; }
       if(dv>0){
-        if(dv>7){ const mx=(a.x+b.x)/2, mz=(a.z+b.z)/2; uderzenie(tyl, 3+dv*.8, mx, mz, 'przod'); uderzenie(prz, 3+dv*.8, mx, mz, 'tyl'); }
+        if(dv>7){ const mx=(a.x+b.x)/2, mz=(a.z+b.z)/2; kontaktAut = true; uderzenie(tyl, 3+dv*.8, mx, mz, 'przod'); uderzenie(prz, 3+dv*.8, mx, mz, 'tyl'); kontaktAut = false; }
         const vp = prz.v; if(!prz.dnf && !prz.sc) prz.v = Math.min(VMAX_AI, prz.v+dv*.3);
         if(!tyl.dnf) tyl.v = Math.max(0, Math.min(tyl.v, vp));
       }
@@ -1797,10 +1836,11 @@ function przesun(c, dx, dz){
   else { const n = NR[c.idx]; c.off += dx*n.x+dz*n.z; c.offCel = c.off; }
 }
 function zderzenia(){
+  kontaktAut = true;
   for(const h of ludzie){
     const p = h.a; if(h.pitT>0) continue;
     const fx=Math.cos(p.kat), fz=Math.sin(p.kat);
-    for(const c of (sc.aktywny ? auta.concat(sc) : auta)){
+    for(const c of wszyscy()){
       if(c===p || c.usuniety || c.pit===3 || (c.h && c.h.id<h.id) || (c.kozl && c.kozl.poza)) continue;
       const dx=c.x-p.x, dz=c.z-p.z;
       if(dx*dx+dz*dz>49) continue;
@@ -1812,7 +1852,8 @@ function zderzenia(){
         const k = Math.sign(bok)||1, ile = pb*(staly?1:.5);
         p.x += fz*k*ile; p.z -= fx*k*ile; if(!staly) przesun(c, -fz*k*ile, fx*k*ile);
         const vl = -h.vx*fz+h.vz*fx;
-        if(vl*k>2.5){ uderzenie(p, 4+vl*k*.5, mx, mz); uderzenie(c, 4+vl*k*.5, mx, mz); }
+        if(vl*k>2.5){ const zyl = !c.dnf; uderzenie(p, 4+vl*k*.5, mx, mz); uderzenie(c, 4+vl*k*.5, mx, mz);
+          if(!staly && neutral!=='czerwona'){ if(zyl && c.dnf) karaZa(h, 10, 'spowodowanie wypadku'); else if(vl*k>4) karaZa(h, 5, 'zajechanie drogi'); } }
         const nvl = vl*k>0 ? -vl*.3 : vl;
         h.vx = fx*vp*.99 - fz*nvl; h.vz = fz*vp*.99 + fx*nvl;
         if(c.h){ const g=c.h, cfx=Math.cos(c.kat), cfz=Math.sin(c.kat), cf=g.vx*cfx+g.vz*cfz; g.vx=cfx*cf*.99; g.vz=cfz*cf*.99; }
@@ -1823,13 +1864,15 @@ function zderzenia(){
         const tyl = k>0 ? p : c, przod = k>0 ? c : p, vt = k>0 ? vp : vc, vpr = k>0 ? vc : vp;
         if(vt>vpr){
           const sr=(vt+vpr)/2, sila = 3+(vt-vpr)*.9;
-          uderzenie(tyl, sila, mx, mz, 'przod'); uderzenie(przod, sila, mx, mz, 'tyl');
+          const zylP = !przod.dnf; uderzenie(tyl, sila, mx, mz, 'przod'); uderzenie(przod, sila, mx, mz, 'tyl');
+          if(!staly && tyl.h && neutral!=='czerwona' && sila>7){ if(zylP && przod.dnf) karaZa(tyl.h, 10, 'spowodowanie wypadku'); else karaZa(tyl.h, 5, 'najechanie na tył rywala'); }
           if(staly){ if(tyl===p && !p.dnf) ustawV(p, Math.max(0, vpr-1)); }
           else { if(!tyl.dnf) ustawV(tyl, Math.max(0,sr-2)); if(!przod.dnf) ustawV(przod, sr+2); }
         }
       }
     }
   }
+  kontaktAut = false;
 }
 
 /* ---------- kamera ---------- */
@@ -1846,7 +1889,7 @@ function kamera(h, dt){
     cam.position.set(p.x+fx*5.5-n.x*5.5, 2.4, p.z+fz*5.5-n.z*5.5); cel3.set(p.x,.6,p.z);
   }else if(h.kamTryb===1 && !p.dnf){
     // oczami kierowcy: fotel po lewej, widać deskę, kierownicę i maskę
-    const W = p.war, K = p.typ.kam, cx = Math.cos(p.kat), cz = Math.sin(p.kat), lx = K[0]*W.sx, lz = K[2]*W.sz, wy = K[1]*(p.typN==='auto'?W.sy:1) + (p.y||0);
+    const W = p.war, K = p.typ.kam, cx = Math.cos(p.kat), cz = Math.sin(p.kat), lx = K[0]*W.sx, lz = K[2]*W.sz, wy = K[1]*(p.kokpitG?W.sy:1) + (p.y||0);
     cam.position.set(p.x+cx*lx-cz*lz+dx*.3, wy+dy*.3, p.z+cz*lx+cx*lz);
     const sk = h.skret*.9;
     cel3.set(p.x+cx*18-cz*(lz+sk*3), wy-.03, p.z+cz*18+cx*(lz+sk*3));
@@ -1957,8 +2000,8 @@ function krok(dt){
     if(stan==='jazda' && a.meta===null && !a.dnf && a.postep>=ust.okr*N){ a.meta = czas;
       if(auta.every(x=>x===a || x.meta===null)) komentarz(`${a.kierowca} mija linię mety jako pierwszy! ${a.zesp.nazwa} wygrywa na torze ${torDef.nazwa}!`, true); }
   }
-  if(stan==='jazda' && neutral==='zielona' && !sc.aktywny){ const w = auta.find(a=>a.dnf && !a.usuniety && !a.wybuchnie && a.tDnf>3.5); if(w) wyslijLawete(w); }
-  ruchLawety(dt);
+  if(stan==='jazda' && neutral!=='czerwona' && !sc.aktywny){ const w = auta.find(a=>a.dnf && !a.usuniety && !a.wybuchnie && a.tDnf>3.5); if(w) wyslijLawete(w); }
+  ruchLawety(dt); ruchSC(dt);
   if(stan!=='menu' && stan!=='odliczanie') kolizjeRywali();
   if(stan==='jazda' || stan==='czerwona') zderzenia();
   if(stan==='jazda' && neutral==='zielona' && !planWyp.gotowe && czas>14){
@@ -2026,7 +2069,7 @@ function klatka(t){
   }
   if(stan==='jazda'){ recT += dt; if(recT>=1/30){ recT = 0; nagraj(); } }
   { const mig = Math.floor(t/260)%2;                 // monitory: zielony świeci, żółty i czerwony mrugają
-    for(const m of MONITORY) m.mat.color.setHex(neutral==='czerwona' ? (mig?0xff1a10:0x3a0705) : (zolte[m.k] ? (mig?0xffd21a:0x3a3005) : 0x1fbf55)); }
+    for(const m of MONITORY) m.mat.color.setHex(neutral==='czerwona' ? (mig?0xff1a10:0x3a0705) : (neutral==='sc' || zolte[m.k] ? (mig?0xffd21a:0x3a3005) : 0x1fbf55)); }
   renderer.setScissorTest(true); renderer.setViewport(0,0,W,H); renderer.setScissor(0,0,W,H); renderer.clear();
   if(stan==='menu'){
     const p = ludzie[0].a, o = P[p.idx];
@@ -2142,7 +2185,7 @@ function odswiezMenu(){
 }
 $('btn-start').disabled = true; $('btn-start').textContent = 'Wczytuję samochody…';
 fetch('car.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(dane=>{
-  wczytajModel(dane); zbudujSC(); odswiezMenu();
+  wczytajModel(dane); zbudujSC(); zbudujSB(); odswiezMenu();
   $('btn-start').disabled = false; $('btn-start').textContent = 'Na start';
   requestAnimationFrame(klatka);
 }).catch(e=>{ console.error(e); $('btn-start').textContent = 'Nie udało się wczytać modelu — odśwież stronę'; });
