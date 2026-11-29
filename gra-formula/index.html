@@ -268,8 +268,8 @@ const MOTYWY = {
 // rodzaje pojazdów: wymiary do zderzeń i mnożniki fizyki
 const TYPY = {
   auto:   {nazwa:'Samochód',      dl:4.95, sz:2.1, moc:1,    grip:1,    ham:1,   opor:1,   wytrz:1,   drift:1,   skok:1,   ai:1,    wys:1.25, kam:[-.3,1.14,-.34]},
-  formula:{nazwa:'Formuła',       dl:5.3,  sz:1.95,moc:1.25, grip:1.4,  ham:1.45,opor:.9,  wytrz:.7,  drift:.3,  skok:.9,  ai:1.03, wys:.95,  kam:[-.2,1.02,0]},
-  motor:  {nazwa:'Motor',         dl:2.3,  sz:.95, moc:1.2,  grip:.94,  ham:.9,  opor:1.05,wytrz:.55, drift:.55, skok:1.15,ai:1,    wys:.6,   kam:[-.15,1.45,0]}
+  formula:{nazwa:'Formuła',       dl:5.3,  sz:1.95,moc:1.25, grip:1.4,  ham:1.45,opor:.9,  wytrz:.7,  drift:.3,  skok:.9,  ai:1.03, wys:.95,  kam:[.82,.9,0]},
+  motor:  {nazwa:'Motor',         dl:2.3,  sz:.95, moc:1.2,  grip:.94,  ham:.9,  opor:1.05,wytrz:.55, drift:.55, skok:1.15,ai:1,    wys:.6,   kam:[.44,1.5,0]}
 };
 const TYP_ZESP = ['auto','formula','auto','formula','auto','motor','formula','auto','motor','auto'];
 const RL = 10, RH = 1.3;                  // skocznia: długość i wysokość
@@ -377,7 +377,12 @@ function sciana(lat, y0, wysFn, kolorFn, i0, i1, warunek){
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-function warstwa(m, kolej){ m.material.depthWrite = false; m.renderOrder = kolej; m.receiveShadow = true; swiat.add(m); return m; }
+function warstwa(m, kolej){
+  // ziemia zapisuje głębię (zasłania to, co pod nią); asfalt, tarki i linie leżą tuż nad nią z przesunięciem głębi
+  if(kolej<=-9) m.material.depthWrite = true;
+  else { m.material.depthWrite = false; m.material.polygonOffset = true; m.material.polygonOffsetFactor = m.material.polygonOffsetUnits = -(kolej+10)*2; }
+  m.renderOrder = kolej; m.receiveShadow = true; swiat.add(m); return m;
+}
 function dodaj(m, rzuca){ if(rzuca){ m.castShadow = true; m.receiveShadow = true; } swiat.add(m); return m; }
 
 // tekstury wspólne dla wszystkich torów
@@ -556,7 +561,7 @@ function zbudujTor(def){
     for(let pr=0; pr<40000 && n<M.skaly; pr++){
       const [x,z]=losXZ(), k=3+Math.random()*Math.random()*26; if(!wolne(x,z,k)) continue;
       s4.set(k*(1+Math.random()),k*(.4+Math.random()*.8),k*(1+Math.random())); q4.setFromAxisAngle(os, Math.random()*3);
-      m4.compose(p4.set(x,s4.y*.3,z),q4,s4); skaly.setMatrixAt(n,m4);
+      m4.compose(p4.set(x,s4.y*.55,z),q4,s4); skaly.setMatrixAt(n,m4);
       skaly.setColorAt(n, kol.setHSL(.07+Math.random()*.03,.4,.32+Math.random()*.14)); n++;
     }
     skaly.count=n; dodaj(skaly,true);
@@ -664,7 +669,7 @@ function wczytajModel(dane){
 }
 const matAlu = new THREE.MeshStandardMaterial({color:0xb9bcc2, metalness:.85, roughness:.3});
 const matReflektor = new THREE.MeshBasicMaterial({color:0xfff6dc});
-const cienMat = new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.36, depthWrite:false});
+const cienMat = new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.36, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-14, polygonOffsetUnits:-14});
 const cienGeo = new THREE.PlaneGeometry(5.1,2.3);
 let cienie = true;
 // każdy zespół ma inne nadwozie (proporcje, skrzydło, silnik na masce) i inne malowanie
@@ -1023,11 +1028,21 @@ function flagi(){
   const zaznacz = idx => { const k = sektor(idx); zolte[k] = true; zolte[(k+SEKT-1)%SEKT] = true; };
   for(const a of auta) if(a.dnf && !a.usuniety) zaznacz(a.idx);
   if(sc.aktywny) zaznacz(sc.idx);
+  // odłamki: sektor jest żółty, dopóki coś na nim leży; porządkowi zbierają je po ok. minucie, a nadmiar od razu
+  const ile = new Array(SEKT).fill(0);
+  for(let i=odlamki.length-1;i>=0;i--){
+    const c = odlamki[i]; if(!c.lezy) continue;
+    if(c.idx==null || c.idx<0){ let b=0, bd=1e9; const x=c.m.position.x, z=c.m.position.z;
+      for(let q=0;q<N;q+=4){ const dx=P[q].x-x, dz=P[q].z-z, d=dx*dx+dz*dz; if(d<bd){ bd=d; b=q; } } c.idx = b; }
+    const k = sektor(c.idx);
+    if(czas-c.tL>60 || ++ile[k]>16){ scene.remove(c.m); odlamki.splice(i,1); continue; }
+    zaznacz(c.idx);
+  }
   for(const h of ludzie){
     const a = h.a; let st = neutral==='czerwona' ? 2 : (zolte[sektor(a.idx)] ? 1 : 0);
     if(st===0 && stan==='jazda') for(const c of auta){ if(c===a || c.dnf || c.usuniety) continue;       // niebieska: dubluje cię szybszy
       if(c.postep-a.postep>N*.85){ const ds = przodem(c,a); if(ds>0 && ds<45){ st = 3; break; } } }
-    if(st===1 && h.flSt!==1 && stan==='jazda' && czas-h.tZolta>12 && !h.koniec){ h.tZolta = czas; radio(h, 'Wjechałeś w żółty sektor. Zwolnij, wrak albo laweta na torze.'); }
+    if(st===1 && h.flSt!==1 && stan==='jazda' && czas-h.tZolta>12 && !h.koniec){ h.tZolta = czas; radio(h, 'Wjechałeś w żółty sektor. Zwolnij, na torze leżą odłamki albo stoi wrak.', true); }
     if(st===3 && h.flSt!==3 && !h.koniec) radio(h, 'Niebieska flaga, przepuść szybszego.');
     h.flSt = st;
     h.el.fl.className = 'w-flaga ' + ['zielona','zolta','czerwona','niebieska'][st];
@@ -1120,60 +1135,105 @@ function iskry(x,z,n,vx,vz){
   for(let i=0;i<n;i++){ const m=new THREE.Mesh(geoPudlo, matIskra); m.scale.set(.14,.05,.05); m.position.set(x,.3,z); scene.add(m);
     czastki.push({m, vx:(Math.random()-.5)*14+vx*.5, vy:2+Math.random()*5, vz:(Math.random()-.5)*14+vz*.5, zycie:.25+Math.random()*.3, typ:'iskra'}); }
 }
-function dym(x,z,kolor){
-  const op = kolor && kolor>0x808080 ? .2 : .5;
+function dym(x,z,kolor,duzy){
+  const op = duzy ? .62 : (kolor && kolor>0x808080 ? .2 : .5), zycie = duzy ? 3.4 : (op<.3 ? 1.1 : 1.8);
   const m = new THREE.Mesh(geoDym, new THREE.MeshBasicMaterial({color:kolor||0x2d2d30, transparent:true, opacity:op, depthWrite:false}));
-  m.position.set(x+(Math.random()-.5),.9,z+(Math.random()-.5)); m.scale.setScalar(.5); scene.add(m);
-  czastki.push({m, vx:(Math.random()-.5)*1.5, vy:op<.3?1.2:2.6, vz:(Math.random()-.5)*1.5, zycie:op<.3?1.1:1.8, typ:'dym', op});
+  m.position.set(x+(Math.random()-.5),duzy?1.6:.9,z+(Math.random()-.5)); m.scale.setScalar(duzy?.9:.5); scene.add(m);
+  czastki.push({m, vx:(Math.random()-.5)*1.5+(duzy?1.2:0), vy:duzy?3.6:(op<.3?1.2:2.6), vz:(Math.random()-.5)*1.5, zycie, z0:zycie, typ:'dym', op, rosnie:duzy?2.3:1.5});
 }
-function ogien(x,y,z,sk,vr){
-  const m = new THREE.Mesh(geoDym, new THREE.MeshBasicMaterial({color:Math.random()<.5?0xff6a10:0xffc22e, transparent:true, opacity:.9, depthWrite:false}));
+function ogien(x,y,z,sk,vr,kolor){
+  const m = new THREE.Mesh(geoDym, new THREE.MeshBasicMaterial({color:kolor||(Math.random()<.5?0xff6a10:0xffc22e), transparent:true, opacity:.9, depthWrite:false}));
   m.position.set(x+(Math.random()-.5)*sk, y+Math.random()*sk*.4, z+(Math.random()-.5)*sk); m.scale.setScalar(sk*(.25+Math.random()*.3)); scene.add(m);
   const kat = Math.random()*6.283, r = (vr||0)*Math.random();
   czastki.push({m, vx:Math.cos(kat)*r+(Math.random()-.5), vy:2+Math.random()*3+(vr||0)*.4, vz:Math.sin(kat)*r+(Math.random()-.5), zycie:.35+Math.random()*.45+(vr?.3:0), typ:'ogien', op:.9});
 }
-function efektWybuchu(x,z){
-  for(let i=0;i<34;i++) ogien(x,.8,z,3.2,9);
-  for(let i=0;i<12;i++) dym(x+(Math.random()-.5)*4, z+(Math.random()-.5)*4);
-  iskry(x,z,14,0,0);
+// wybuch: błysk, kula ognia, fala uderzeniowa przy ziemi, słup czarnego dymu, osmalony asfalt i dopalający się ogień
+const blyskSw = new THREE.PointLight(0xffb060, 0, 90); blyskSw.position.set(0,-50,0); scene.add(blyskSw);
+const geoFala = new THREE.RingGeometry(.82,1,40).rotateX(-Math.PI/2), geoPlama = new THREE.CircleGeometry(1,22).rotateX(-Math.PI/2);
+const matPlama = new THREE.MeshBasicMaterial({color:0x050505, transparent:true, opacity:.6, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-10, polygonOffsetUnits:-10});
+const plamy = [], ogniska = [], ludziki = [];
+function efektWybuchu(x,z,prawdziwy){
+  blyskSw.position.set(x,3.5,z); blyskSw.intensity = 9;
+  for(let i=0;i<8;i++) ogien(x,1.2,z,4.5,3,0xfff3c4);                 // rozżarzone jądro
+  for(let i=0;i<44;i++) ogien(x,.8,z,3.4,13);                         // kula ognia
+  for(let i=0;i<10;i++) ogien(x,2.5+i*.5,z,2.6,2,0xff8a1a);           // słup ognia
+  for(let i=0;i<16;i++) dym(x+(Math.random()-.5)*5, z+(Math.random()-.5)*5, 0x0b0b0c, true);
+  iskry(x,z,14,0,0); iskry(x,z,14,0,0);
+  const fala = new THREE.Mesh(geoFala, new THREE.MeshBasicMaterial({color:0xffd9a0, transparent:true, opacity:.8, depthWrite:false, side:THREE.DoubleSide}));
+  fala.position.set(x,.25,z); scene.add(fala); czastki.push({m:fala, vx:0,vy:0,vz:0, zycie:.55, typ:'fala'});
+  if(prawdziwy){
+    const pl = new THREE.Mesh(geoPlama, matPlama); pl.position.set(x,.03,z); pl.scale.setScalar(3.5+Math.random()*2); pl.renderOrder = -4; scene.add(pl);
+    plamy.push(pl); if(plamy.length>14) scene.remove(plamy.shift());
+    ogniska.push({x,z,t:11});
+  }
 }
 // mocna kraksa kończy się wybuchem: pojazd rozsypuje się na części, które zostają na torze
 function wybuch(a){
   const x = a.x, z = a.z;
-  efektWybuchu(x,z); dzwiekHuk(1.2);
-  for(const h of ludzie) if(Math.hypot(h.a.x-x,h.a.z-z)<90) h.wstrzas = 1;
+  efektWybuchu(x,z,true); dzwiekHuk(1.4); setTimeout(()=>dzwiekHuk(.5), 180);
+  for(const h of ludzie) if(Math.hypot(h.a.x-x,h.a.z-z)<110) h.wstrzas = 1;
   for(const k of a.kola){ const kat = Math.random()*6.283, v = 7+Math.random()*12;
     odlamek(x,.6,z, matOpona, (k.r||.34)/.34,(k.r||.34)/.34,k.sz, Math.cos(kat)*v, 6+Math.random()*7, Math.sin(kat)*v, geoOpona); }
-  for(let i=0;i<26;i++){ const kat = Math.random()*6.283, v = 4+Math.random()*16;
+  for(let i=0;i<22;i++){ const kat = Math.random()*6.283, v = 4+Math.random()*16;
     odlamek(x,.7,z, i%4===0 ? matKarbon : (i%4===1 ? matAlu : a.m1), .3+Math.random()*1.3,.06+Math.random()*.25,.25+Math.random()*.9,
       Math.cos(kat)*v, 4+Math.random()*9, Math.sin(kat)*v); }
-  a.grupa.visible = false; a.usuniety = true; a.plonie = 0;
+  for(let i=odlamki.length-10;i<odlamki.length;i++) if(i>=0) odlamki[i].plonie = 2.2;      // część odłamków leci w płomieniach
+  a.grupa.visible = false; a.usuniety = true; a.plonie = 0; a.wybuchnie = false;
   wybuchy.push({x,z});
-  komentarz(los([`Wybuch! Z auta kierowcy ${a.kierowca} zostały same części rozsypane po torze!`, `Eksplozja! ${a.kierowca} — pojazd w kawałkach!`]).replace('kierowcy Ty','naszego kierowcy'), true);
+  komentarz(los([`Wybuch! Z auta kierowcy ${a.kierowca} zostały same części rozsypane po torze!`, `Eksplozja! ${a.kierowca} zdążył uciec, ale pojazd jest w kawałkach!`]).replace('kierowcy Ty','naszego kierowcy'), true);
 }
 const wybuchy = [];
+// kierowca wyskakuje z płonącego pojazdu i biegnie za najbliższą bandę
+const matKombi = {};
+function ucieczka(a){
+  if(a.uciekl) return; a.uciekl = true;
+  const lat = a.h ? a.lat : a.off, wPit = szerPit(rel(a.idx))>0;
+  const strona = wPit ? -1 : (lat>0 ? 1 : -1), tl = strona*(POL+2.4), j = a.idx;
+  const kol = a.zesp.c2===0x1a1d22 ? 0xf2f2f2 : a.zesp.c2;
+  const mat = matKombi[kol] || (matKombi[kol] = new THREE.MeshLambertMaterial({color:kol}));
+  const m = new THREE.Mesh(geoMech, mat); m.castShadow = true; m.position.set(a.x,0,a.z); m.visible = false; scene.add(m);
+  ludziki.push({m, tx:P[j].x+NR[j].x*tl, tz:P[j].z+NR[j].z*tl, czekaj:.7, t:0, d0:Math.max(1,Math.abs(tl-lat))});
+  if(a.h){ komunikat(a.h,'Uciekaj z auta!',true,3); radio(a.h, 'Pali się! Wyskakuj z auta i uciekaj za bandę, natychmiast!', true); }
+}
+function ruchLudzikow(dt){
+  for(const l of ludziki){
+    if(l.czekaj>0){ l.czekaj -= dt; if(l.czekaj<=0) l.m.visible = true; continue; }
+    const dx = l.tx-l.m.position.x, dz = l.tz-l.m.position.z, d = Math.hypot(dx,dz);
+    if(d<.25){ l.m.position.y = 0; l.m.rotation.y += dt*0; continue; }
+    l.t += dt; const krok = Math.min(d, 6*dt);
+    l.m.position.x += dx/d*krok; l.m.position.z += dz/d*krok; l.m.rotation.y = -Math.atan2(dz,dx);
+    l.m.position.y = Math.abs(Math.sin(l.t*13))*.14 + (d<2.6 && d>1.2 ? Math.sin((2.6-d)/1.4*Math.PI)*1.3 : 0);   // bieg i przeskok przez bandę
+  }
+  for(let i=ogniska.length-1;i>=0;i--){ const o = ogniska[i]; o.t -= dt; if(o.t<=0){ ogniska.splice(i,1); continue; }
+    const sila = Math.min(1, o.t/4);
+    if(Math.random()<dt*30*sila) ogien(o.x,.5,o.z,1.8*sila+.4);
+    if(Math.random()<dt*7) dym(o.x,o.z,0x0b0b0c,true); }
+  blyskSw.intensity *= Math.exp(-dt*7); if(blyskSw.intensity<.05) blyskSw.intensity = 0;
+}
 function ruchCzastek(dt){
   for(let i=czastki.length-1;i>=0;i--){
     const c = czastki[i]; c.zycie -= dt;
     if(c.zycie<=0){ scene.remove(c.m); if(c.typ!=='iskra') c.m.material.dispose(); czastki.splice(i,1); continue; }
-    if(c.typ==='dym'){ c.m.scale.addScalar(dt*1.5); c.m.material.opacity = Math.max(0, c.zycie/1.8*c.op); }
+    if(c.typ==='dym'){ c.m.scale.addScalar(dt*(c.rosnie||1.5)); c.m.material.opacity = Math.max(0, c.zycie/(c.z0||1.8)*c.op); }
+    else if(c.typ==='fala'){ c.m.scale.addScalar(dt*48); c.m.material.opacity = Math.max(0, c.zycie/.55*.8); continue; }
     else if(c.typ==='ogien'){ c.m.scale.multiplyScalar(1+dt*1.6); c.m.material.opacity = Math.min(.9, c.zycie*2.4); }
     else c.vy -= 22*dt;
     c.m.position.x+=c.vx*dt; c.m.position.y+=c.vy*dt; c.m.position.z+=c.vz*dt;
   }
   for(const c of odlamki){
     if(c.lezy) continue;
+    if(c.plonie>0){ c.plonie -= dt; if(Math.random()<dt*26) ogien(c.m.position.x,c.m.position.y,c.m.position.z,.7); }
     c.vy -= 22*dt; c.m.position.x+=c.vx*dt; c.m.position.y+=c.vy*dt; c.m.position.z+=c.vz*dt;
     const dno = c.kolo ? .36 : .06;
     if(c.m.position.y<dno){ c.m.position.y=dno; c.vy = -c.vy*.35; c.vx*=.7; c.vz*=.7; c.obr*=.6;
-      if(Math.abs(c.vy)<1){ c.vy=0; if(Math.abs(c.vx)+Math.abs(c.vz)<.4){ c.lezy = true; if(!c.kolo) c.m.rotation.set(0,c.m.rotation.y,0); } } }
+      if(Math.abs(c.vy)<1){ c.vy=0; if(Math.abs(c.vx)+Math.abs(c.vz)<.4){ c.lezy = true; c.tL = czas; c.idx = -1; if(!c.kolo) c.m.rotation.set(0,c.m.rotation.y,0); } } }
     c.m.rotation.x += c.obr*dt; c.m.rotation.z += c.obr*.7*dt;
   }
 }
-function wyczyscCzastki(){ sladNr = 0; slady.count = 0; for(const c of czastki) scene.remove(c.m); czastki.length = 0; for(const c of odlamki) scene.remove(c.m); odlamki.length = 0; }
+function wyczyscCzastki(){ sladNr = 0; slady.count = 0; for(const l of ludziki) scene.remove(l.m); ludziki.length = 0; for(const q of plamy) scene.remove(q); plamy.length = 0; ogniska.length = 0; for(const c of czastki) scene.remove(c.m); czastki.length = 0; for(const c of odlamki) scene.remove(c.m); odlamki.length = 0; }
 
 // ślady opon na asfalcie
-const SLADY = 700, slady = new THREE.InstancedMesh(new THREE.PlaneGeometry(.26,1.1).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0x0c0c0d, transparent:true, opacity:.5, depthWrite:false}), SLADY);
+const SLADY = 700, slady = new THREE.InstancedMesh(new THREE.PlaneGeometry(.26,1.1).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0x0c0c0d, transparent:true, opacity:.5, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-12, polygonOffsetUnits:-12}), SLADY);
 slady.count = 0; slady.renderOrder = -4; slady.frustumCulled = false; scene.add(slady);
 let sladNr = 0; const sladM = new THREE.Matrix4(), sladQ = new THREE.Quaternion(), sladP = new THREE.Vector3(), sladS = new THREE.Vector3(1,1,1), OS_Y = new THREE.Vector3(0,1,0);
 function slad(a, fx, fz){
@@ -1303,7 +1363,7 @@ function koziolkuj(a, dt){
   if(k.y<=0){
     k.y = 0;
     if(Math.abs(k.vy)>3 && szyb>3){ k.vy = -k.vy*.5; k.rv *= .72; iskry(a.x,a.z,6,0,0); a.tWgn = -1; wgniec(a, a.x+(Math.random()-.5)*3, a.z+(Math.random()-.5)*3, 16); }
-    else { const krok = a.typN==='motor' ? Math.PI/2 : Math.PI; k.rot = Math.round(k.rot/krok)*krok; if(a.typN==='motor' && Math.abs(Math.sin(k.rot))<.5) k.rot += Math.PI/2; k.koniec = true; if(a.wybuchnie){ a.wybuchnie = false; wybuch(a); } return; }
+    else { const krok = a.typN==='motor' ? Math.PI/2 : Math.PI; k.rot = Math.round(k.rot/krok)*krok; if(a.typN==='motor' && Math.abs(Math.sin(k.rot))<.5) k.rot += Math.PI/2; k.koniec = true; if(a.wybuchnie){ a.wybuchZa = 1.5; ucieczka(a); } return; }
   }
   if(!a.h){
     a.off += k.lat*dt;
@@ -1334,7 +1394,7 @@ function naPole(a, pole, okrBaza){
 function nowyWyscig(){
   czas = 0; najlepszeWysc = null; wynikiZa = -1; neutral = 'zielona'; restart = false; ostWraki = []; lider = null;
   sc.aktywny = false; sc.usuniety = true; sc.grupa.visible = false;
-  for(const a of auta){ if(a.grupa.parent!==scene) scene.add(a.grupa); a.grupa.scale.setScalar(1); a.naLawecie = false; a.plonie = 0; a.wybuchnie = false; a.cien.visible = !cienie; }
+  for(const a of auta){ if(a.grupa.parent!==scene) scene.add(a.grupa); a.grupa.scale.setScalar(1); a.naLawecie = false; a.plonie = 0; a.wybuchnie = false; a.wybuchZa = 0; a.uciekl = false; a.cien.visible = !cienie; }
   flagaEl.hidden = true; $('komentarz').hidden = true; $('przerwa').hidden = true;
   wyczyscCzastki();
   planWyp = {prog:(.45 + Math.random()*Math.max(.3, ust.okr-1.5))*N, podwojny:Math.random()<.45, gotowe:false};
@@ -1422,7 +1482,7 @@ function wrak(a, cicho){
   if(a.ekipa) a.ekipa.visible = false;
   if(a.h){
     komunikat(a.h,'Auto rozbite',true,6);
-    radio(a.h, los(['Wszystko w porządku? Zostaw auto, to koniec wyścigu.','Jesteś cały? Koniec jazdy, przykro mi.']), true);
+    if(!a.plonie) radio(a.h, los(['Wszystko w porządku? Wyłaź z auta, zaraz może wybuchnąć!','Jesteś cały? Uciekaj z auta, to koniec jazdy.']), true);
     komentarz(`Ogromny pech! Auto zespołu ${a.zesp.nazwa} rozbite, ${a.kierowca==='Ty'?'nasz kierowca':a.kierowca} kończy wyścig przed czasem!`);
     a.h.koniec = true; sprawdzKoniec();
   }else{
@@ -1555,7 +1615,7 @@ function ruchGracza(a, dt){
     if(w>5 && w<45 && Math.abs(b)<2.6){ cien = .62; break; } }
   const moc = a.bezTylu ? .72 : 1;
   if(gaz) vf += Math.min(8.5*przOpon*T.grip, 330*moc*T.moc/Math.max(vf,1))*dt;
-  if(ham){ if(vf>.5) vf -= (13+.002*vf*vf)*przOpon*T.ham*dt; else vf -= 9*dt; }
+  if(ham){ if(vf>.5) vf -= (13+.002*vf*vf)*przOpon*T.ham*dt; else if(neutral==='czerwona') vf = Math.min(vf, 0)*.5; else vf -= 9*dt; }   // na czerwonej fladze hamulec tylko zatrzymuje, nie cofa
   vf -= Math.sign(vf)*(.0006*T.opor*vf*vf*cien*(a.bezTylu?1.2:1) + .35)*dt;
   if(!gaz && !ham && vf>0) vf -= Math.min(vf, 3.5*dt);
   if(a.dnf || h.koniec || stan==='czerwona') vf -= Math.sign(vf)*Math.min(Math.abs(vf), (a.dnf?(a.kozl&&!a.kozl.koniec?9:45):12)*dt);
@@ -1872,7 +1932,9 @@ function krok(dt){
       h.kara = (h.kara||0)+5; h.karaInfo = true; }
     startPowtorki(); return; } }
   for(const a of auta){ if(a.kozl) koziolkuj(a, dt);
-    if(a.plonie && !a.usuniety){ if(Math.random()<dt*24) ogien(a.x,.9,a.z,1.3); if(Math.random()<dt*5) dym(a.x,a.z); } }
+    if(a.plonie && !a.usuniety){ if(Math.random()<dt*30) ogien(a.x,.9,a.z,1.5); if(Math.random()<dt*9) dym(a.x,a.z,0x0b0b0c,true); if(Math.abs(a.v)<3) ucieczka(a); }
+    if(a.wybuchZa>0){ a.wybuchZa -= dt; if(Math.random()<dt*30) ogien(a.x,.9,a.z,1.6); if(Math.random()<dt*8) dym(a.x,a.z,0x0b0b0c,true); if(a.wybuchZa<=0) wybuch(a); } }
+  ruchLudzikow(dt);
   if(stan!=='menu') for(const h of ludzie){
     const a = h.a, przed = Math.floor(a.postep/N);
     if(a.usuniety) continue;
@@ -1929,6 +1991,7 @@ function klatka(t){
     odtworzKlatke(nagranie[nr]);
     if(nr!==powt.ost){ powt.ost = nr; for(const e of nagranie[nr].w){ const n0 = czastki.length; efektWybuchu(e.x,e.z); for(let q=n0;q<czastki.length;q++) czastki[q].film = true; for(const c of odlamki) c.m.visible = true; } }
     ruchCzastek(dt*.5);
+    blyskSw.intensity *= Math.exp(-dt*4); if(blyskSw.intensity<.05) blyskSw.intensity = 0;
     const c = powt.cel.grupa.position; cel3.set(c.x, c.y+.8, c.z); powtCam.lookAt(cel3);
     powtCam.fov = Math.max(9, Math.min(42, 2*Math.atan(7/Math.max(4, powtCam.position.distanceTo(cel3)))*57.3));   // zbliżenie na rozbity pojazd
     renderer.setScissorTest(true); renderer.setViewport(0,0,W,H); renderer.setScissor(0,0,W,H); renderer.clear();
