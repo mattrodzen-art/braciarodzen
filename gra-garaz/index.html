@@ -1,0 +1,749 @@
+<title>Garaż 44</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: pełnoekranowa scena 3D renderowana w niskiej rozdzielczości (grube piksele); HUD w rogach jak w automacie arcade, panele menu i wyników na środku. */
+:root{
+  color-scheme:dark;
+  --tlo:#10131c;
+  --panel:rgba(16,19,28,.9);
+  --ramka:#f4f1de;
+  --tekst:#f4f1de;
+  --szary:#9aa3b5;
+  --nieb:#3d8bff;
+  --czerw:#ff4d4d;
+  --zolty:#ffd23f;
+  --ziel:#5fe08a;
+  --font-piks:"Press Start 2P","Courier New",monospace;
+  --font-tekst:"VT323","Courier New",monospace;
+}
+html,body{height:100%}
+body{background:var(--tlo);color:var(--tekst);font-family:var(--font-tekst);font-size:22px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+#scena{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.hud{position:fixed;z-index:2;pointer-events:none;font-family:var(--font-piks);font-size:12px;line-height:1.5;text-shadow:2px 2px 0 #000}
+#wynik{top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:var(--panel);border:3px solid var(--ramka);padding:8px 14px}
+#wynik b{font-size:18px} #w-n{color:var(--nieb)} #w-c{color:var(--czerw)} #czas{color:var(--zolty)}
+#zycie{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--panel);border:3px solid var(--ramka);padding:8px 12px;min-width:190px}
+#zycie .pasek{height:14px;background:#33161a;margin-top:6px}
+#zycie .pasek i{display:block;height:100%;width:100%;background:var(--ziel)}
+#bron{right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--panel);border:3px solid var(--ramka);padding:8px 12px;text-align:right;min-width:190px}
+#bron b{font-size:20px;color:var(--zolty)} #bron small{color:var(--szary);font-size:10px}
+#bronie{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px;font-size:9px}
+#bronie span{border:2px solid var(--szary);border-bottom-width:4px;padding:3px 5px;color:var(--szary)} #bronie span.akt{border-color:var(--zolty);color:var(--zolty)}
+#zabojstwa{top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));text-align:right;font-size:10px;display:flex;flex-direction:column;gap:4px}
+#zabojstwa div{background:var(--panel);padding:4px 8px}
+.n{color:var(--nieb)} .c{color:var(--czerw)}
+#mapa{position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));width:132px;height:132px;border:3px solid var(--ramka);image-rendering:pixelated;pointer-events:none;background:#000}
+#celownik{position:fixed;z-index:2;left:50%;top:50%;width:0;height:0;pointer-events:none;--r:8px}
+#celownik i,#celownik b{position:absolute;background:var(--ramka);box-shadow:0 0 0 1px #000}
+#celownik i:nth-child(1){width:2px;height:9px;left:-1px;top:calc(-1*var(--r) - 9px)}
+#celownik i:nth-child(2){width:2px;height:9px;left:-1px;top:var(--r)}
+#celownik i:nth-child(3){height:2px;width:9px;top:-1px;left:calc(-1*var(--r) - 9px)}
+#celownik i:nth-child(4){height:2px;width:9px;top:-1px;left:var(--r)}
+#celownik b{width:2px;height:2px;left:-1px;top:-1px}
+#celownik.kolo i{display:none}
+#celownik.kolo::before{content:"";position:absolute;width:calc(2*var(--r));height:calc(2*var(--r));left:calc(-1*var(--r));top:calc(-1*var(--r));border:2px solid var(--ramka);border-radius:50%;box-shadow:0 0 0 1px #000, inset 0 0 0 1px #000;box-sizing:border-box}
+#celownik.kropka i{opacity:.55}
+#celownik.trafienie i,#celownik.trafienie b{background:var(--czerw)}
+#celownik.trafienie::after{content:"✕";position:absolute;left:-9px;top:-13px;font:18px/1 var(--font-piks);color:var(--czerw);text-shadow:1px 1px 0 #000}
+#luneta::before,#luneta::after{content:"";position:absolute;background:#000}
+#luneta::before{left:50%;top:calc(50% - 28vmin);width:2px;height:56vmin;transform:translateX(-1px);clip-path:polygon(0 0,100% 0,100% 47%,0 47%,0 53%,100% 53%,100% 100%,0 100%)}
+#luneta::after{top:50%;left:calc(50% - 28vmin);height:2px;width:56vmin;transform:translateY(-1px);clip-path:polygon(0 0,47% 0,47% 100%,0 100%,0 0,53% 0,100% 0,100% 100%,53% 100%,53% 0)}
+#podp{position:fixed;z-index:3;left:50%;top:62%;transform:translateX(-50%);background:var(--panel);border:3px solid var(--ramka);padding:6px 12px;font-family:var(--font-piks);font-size:10px;pointer-events:none;white-space:nowrap}
+#podp b{color:var(--zolty)}
+#luneta{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle at center,transparent 0 28vmin,#000 28.4vmin)}
+#krew{position:fixed;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 120px 40px rgba(255,40,40,.75);opacity:0}
+#info{position:fixed;z-index:3;left:0;right:0;top:30%;text-align:center;font-family:var(--font-piks);font-size:clamp(14px,3vw,26px);line-height:1.6;text-shadow:3px 3px 0 #000;pointer-events:none;padding-inline:16px}
+#tabela{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:3px solid var(--ramka);padding:14px 18px;pointer-events:none;min-width:min(420px,90vw)}
+table{border-collapse:collapse;width:100%;font-family:var(--font-piks);font-size:11px}
+td,th{padding:5px 8px;text-align:right} td:first-child,th:first-child{text-align:left} th{color:var(--szary);font-weight:400}
+tr.ty td{color:var(--zolty)}
+.zaslona{position:fixed;inset:0;z-index:5;display:flex;overflow:auto;background:rgba(8,10,16,.72);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.karta{margin:auto;background:var(--panel);border:4px solid var(--ramka);box-shadow:8px 8px 0 #000;max-width:640px;width:100%;padding:22px 24px;display:flex;flex-direction:column;gap:14px}
+.karta h1{margin:0;font-family:var(--font-piks);font-size:clamp(20px,5.4vw,34px);line-height:1.3;color:var(--zolty);text-shadow:4px 4px 0 #b3261e;text-wrap:balance}
+.karta h2{margin:0 0 8px;font-family:var(--font-piks);font-size:11px;color:var(--szary);font-weight:400}
+.karta p{margin:0;line-height:1.15;color:var(--tekst)}
+.wybor{display:flex;gap:8px;flex-wrap:wrap}
+.opcja,.przycisk{appearance:none;font-family:var(--font-piks);cursor:pointer;border:3px solid var(--szary);background:#1b2030;color:var(--tekst);font-size:11px;padding:9px 12px}
+.opcja[aria-pressed="true"]{border-color:var(--zolty);color:var(--zolty)}
+.opcja:hover,.przycisk:hover{filter:brightness(1.25)}
+.opcja:focus-visible,.przycisk:focus-visible{outline:3px solid var(--ramka);outline-offset:2px}
+.przycisk{background:var(--czerw);border-color:var(--ramka);color:#fff;font-size:16px;padding:14px 18px;box-shadow:5px 5px 0 #000}
+.klawisze{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+.klawisze dt{font-family:var(--font-piks);font-size:10px;color:var(--zolty);align-self:center}
+.klawisze dd{margin:0}
+@media (max-width:640px){ #mapa{width:92px;height:92px} #zabojstwa{display:none} .hud{font-size:10px} }
+</style>
+
+<canvas id="scena"></canvas>
+<canvas id="mapa" width="72" height="72"></canvas>
+<div class="hud" id="wynik"><span class="n">NIEBIESCY</span><b id="w-n">0</b><span id="czas">5:00</span><b id="w-c">0</b><span class="c">CZERWONI</span></div>
+<div class="hud" id="zycie">ŻYCIE <span id="hp">100</span><div class="pasek"><i id="hp-pasek"></i></div></div>
+<div class="hud" id="bron"><div id="b-nazwa">KARABIN</div><b id="b-amun">30</b> <small id="b-zapas">/ 120</small><div id="bronie"></div></div>
+<div class="hud" id="zabojstwa"></div>
+<div id="celownik"><i></i><i></i><i></i><i></i><b></b></div>
+<div id="podp" hidden></div>
+<div id="luneta" hidden></div>
+<div id="krew"></div>
+<div id="info" hidden></div>
+<div id="tabela" hidden></div>
+
+<div class="zaslona" id="menu">
+  <div class="karta">
+    <h1>GARAŻ 44</h1>
+    <p>Strzelanka taktyczna w podziemnym garażu: boksy z bramami, filary, zaparkowane auta i trzy przejazdy przez środkową ścianę. Dziewięć botów, trzy tryby.</p>
+    <div><h2>TRYB</h2><div class="wybor" id="w-tryb"></div><p id="opis-trybu" style="margin-top:8px;color:var(--szary)"></p></div>
+    <div><h2>POZIOM BOTÓW</h2><div class="wybor" id="w-poziom"></div></div>
+    <div><h2>POZIOM GARAŻU</h2><div class="wybor" id="w-mapa"></div></div>
+    <dl class="klawisze">
+      <dt>W A S D</dt><dd>ruch, Shift — sprint, Spacja — skok</dd>
+      <dt>MYSZ</dt><dd>lewy przycisk — strzał, prawy (trzymaj) — celowanie przez przyrządy albo lunetę</dd>
+      <dt>1–5</dt><dd>wybór broni, kółko myszy też; R — przeładowanie</dd>
+      <dt>TAB</dt><dd>tabela wyników; Esc — pauza</dd>
+      <dt>BEZ MYSZY</dt><dd>strzałki — celowanie, F — strzał, Q — przyrządy</dd>
+    </dl>
+    <button class="przycisk" id="start">GRAJ</button>
+  </div>
+</div>
+<div class="zaslona" id="pauza" hidden><div class="karta"><h1>PAUZA</h1><p>Kliknij, żeby wrócić do gry.</p><button class="przycisk" id="wroc">WRACAM</button></div></div>
+<div class="zaslona" id="koniec" hidden><div class="karta"><h1 id="k-tytul">KONIEC</h1><div id="k-tabela"></div><div class="wybor"><button class="przycisk" id="jeszcze">JESZCZE RAZ</button><button class="opcja" id="do-menu">MENU</button></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const G = 44, CS = 2, POL = G*CS/2, SUFIT = 5, CZAS_MECZU = 360;
+const POZIOMY = [
+  {nazwa:'ŁATWY',   reakcja:.6,  rozrzut:.075, obrot:4,  glowa:0},
+  {nazwa:'NORMALNY',reakcja:.34, rozrzut:.042, obrot:6.5,glowa:.15},
+  {nazwa:'TRUDNY',  reakcja:.2,  rozrzut:.024, obrot:9,  glowa:.35},
+  {nazwa:'MISTRZ',  reakcja:.12, rozrzut:.013, obrot:12, glowa:.55}
+];
+const MAPY = [
+  {nazwa:'POZIOM -1', ziarno:5,  ziemia:['#4a4d53','#44474d','#505359'], niebo:0x15171c, typy:['beton','brama','auto1','auto2','drewno','bariera']},
+  {nazwa:'POZIOM -2', ziarno:29, ziemia:['#3f4650','#394049','#454c57'], niebo:0x101318, typy:['beton','brama','auto1','auto2','drewno','bariera']}
+];
+const TRYBY = [
+  {nazwa:'DRUŻYNOWY', opis:'5 na 5, wszystkie bronie pod klawiszami 1–5. Wygrywa drużyna z 30 trafieniami.'},
+  {nazwa:'KAŻDY NA KAŻDEGO', opis:'Wszyscy przeciwko wszystkim. Wygrywa pierwszy z 20 trafieniami.'},
+  {nazwa:'WYŚCIG ZBROJEŃ', opis:'Każde trafienie daje następną broń: pistolet, rewolwer, pistolet maszynowy, strzelba, dubeltówka, karabin, karabin maszynowy, snajperka i na końcu nóż. Dwa zgony cofają o jeden poziom. Wygrywa ten, kto trafi nożem.'}
+];
+// broń trzeba znaleźć na mapie; każda ma jeden z trzech stopni rzadkości
+const BRONIE = [
+  {nazwa:'PISTOLET', skrot:'PIST', obr:17, glowa:1.8, tempo:.26, mag:12, przelad:1.3, rozrzut:.014, sruty:1, auto:false, zasieg:75,  zapas:999, dystans:13, fov:58, kop:.022, kolor:0x4a4e57},
+  {nazwa:'KARABIN',  skrot:'KAR',  obr:21, glowa:1.8, tempo:.105,mag:30, przelad:1.8, rozrzut:.01,  sruty:1, auto:true,  zasieg:130, zapas:120, dystans:22, fov:48, kop:.012, kolor:0x5d6b4a},
+  {nazwa:'STRZELBA', skrot:'STRZ', obr:12, glowa:1.4, tempo:.85, mag:6,  przelad:2.1, rozrzut:.07,  sruty:8, auto:false, zasieg:38,  zapas:30,  dystans:7,  fov:62, kop:.06,  kolor:0x7a4e25},
+  {nazwa:'SNAJPERKA',skrot:'SNAJ', obr:88, glowa:2,   tempo:1.25,mag:5,  przelad:2.4, rozrzut:.001, sruty:1, auto:false, zasieg:260, zapas:20,  dystans:40, fov:16, kop:.07,  kolor:0x2f5a3a, luneta:true},
+  {nazwa:'PISTOLET MASZ.', skrot:'PM', obr:13, glowa:1.6, tempo:.065,mag:32, przelad:1.6, rozrzut:.022, sruty:1, auto:true, zasieg:60, zapas:160, dystans:11, fov:58, kop:.009, kolor:0x3a3d44},
+  {nazwa:'NÓŻ', skrot:'NÓŻ', obr:100, glowa:1, tempo:.5, mag:999, przelad:0, rozrzut:0, sruty:1, auto:false, zasieg:2.6, zapas:999, dystans:1.2, fov:70, kop:0, kolor:0xc9ced6, wrecz:true},
+  {nazwa:'REWOLWER', skrot:'REW', obr:46, glowa:1.9, tempo:.6, mag:6, przelad:2.0, rozrzut:.009, sruty:1, auto:false, zasieg:90, zapas:999, dystans:16, fov:56, kop:.05, kolor:0x8a8d93},
+  {nazwa:'DUBELTÓWKA', skrot:'DUB', obr:14, glowa:1.3, tempo:.35, mag:2, przelad:2.0, rozrzut:.085, sruty:10, auto:false, zasieg:30, zapas:999, dystans:6, fov:62, kop:.07, kolor:0x6b4a2a},
+  {nazwa:'KARABIN MASZ.', skrot:'KM', obr:17, glowa:1.6, tempo:.08, mag:60, przelad:3.0, rozrzut:.02, sruty:1, auto:true, zasieg:110, zapas:999, dystans:18, fov:52, kop:.011, kolor:0x4b5a3c}
+];
+const RZ = [{nazwa:'zwykła', kolor:0xb8bec9, mnoz:1}, {nazwa:'rzadka', kolor:0x3d8bff, mnoz:1.15}, {nazwa:'legendarna', kolor:0xffb52e, mnoz:1.32}];
+const DRABINA = [0,6,4,2,7,1,8,3,5];          // kolejność broni w wyścigu zbrojeń
+const IMIONA = ['Zenek','Ryba','Kluska','Burak','Żaba','Pączek','Grom','Śruba','Kefir','Bąbel','Wiór'];
+const ust = {poziom:1, mapa:0, tryb:0};
+const druzynowy = () => ust.tryb===0;
+const wrog = (a,b) => a!==b && (!druzynowy() || a.druzyna!==b.druzyna);
+
+/* ---------- renderer: niska rozdzielczość = grube piksele ---------- */
+const canvas = $('scena');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:false});
+const scene = new THREE.Scene();
+const kamera = new THREE.PerspectiveCamera(74, 1, .08, 400);
+kamera.rotation.order = 'YXZ'; scene.add(kamera);
+function rozmiar(){
+  const w = window.innerWidth, h = window.innerHeight, skala = Math.max(1, Math.round(h/420));
+  renderer.setPixelRatio(1); renderer.setSize(Math.ceil(w/skala), Math.ceil(h/skala), false);
+  kamera.aspect = w/h; kamera.updateProjectionMatrix();
+}
+window.addEventListener('resize', rozmiar); rozmiar();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, .85));
+const slonce = new THREE.DirectionalLight(0xfff2d6, .7); slonce.position.set(30,60,20); scene.add(slonce);
+
+/* ---------- pikselowe tekstury 16×16 ---------- */
+function los32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function tekstura(rysuj, powt){
+  const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); rysuj(g, los32(7));
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if(powt) t.repeat.set(powt,powt); return t;
+}
+const szum = (g, r, kolory) => { for(let y=0;y<16;y++) for(let x=0;x<16;x++){ g.fillStyle = kolory[Math.floor(r()*kolory.length)]; g.fillRect(x,y,1,1); } };
+const TEKS = {
+  drewno: tekstura((g,r)=>{ szum(g,r,['#a8743c','#9a6a35','#b07c44']); g.fillStyle='#5e3d1c'; g.fillRect(0,0,16,1); g.fillRect(0,15,16,1); g.fillRect(0,0,1,16); g.fillRect(15,0,1,16); for(let i=2;i<14;i++){ g.fillRect(i,i,1,1); g.fillRect(15-i,i,1,1); } }),
+  cegla: tekstura((g,r)=>{ szum(g,r,['#a8402f','#b44a36','#9a3a2b']); g.fillStyle='#d8cfc0'; for(let y=3;y<16;y+=4) g.fillRect(0,y,16,1); for(let y=0;y<16;y+=4) for(let x=(y/4%2)*4;x<16;x+=8) g.fillRect(x,y,1,3); }),
+  piasek: tekstura((g,r)=>{ szum(g,r,['#d9b77a','#cfa96b','#e2c48c']); g.fillStyle='#b08d55'; for(let y=3;y<16;y+=4) g.fillRect(0,y,16,1); for(let y=0;y<16;y+=4) for(let x=(y/4%2)*4;x<16;x+=8) g.fillRect(x,y,1,3); }),
+  metal: tekstura((g,r)=>{ szum(g,r,['#2f6f8f','#2a6583','#357a9c']); g.fillStyle='#1f4e66'; for(let x=1;x<16;x+=4) g.fillRect(x,0,1,16); g.fillStyle='#4a94b6'; for(let x=3;x<16;x+=4) g.fillRect(x,0,1,16); }),
+  kamien: tekstura((g,r)=>{ szum(g,r,['#7b808a','#6d727c','#888e98','#5f646d']); }),
+  beton: tekstura((g,r)=>{ szum(g,r,['#8a8d92','#84878c','#909398','#7d8085']); g.fillStyle='#6c6f74'; g.fillRect(0,15,16,1); g.fillRect(15,0,1,16); g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(3,2,2,6); g.fillRect(10,9,3,5); }),
+  brama: tekstura((g,r)=>{ szum(g,r,['#c9ccd1','#c2c5ca','#d0d3d8']); g.fillStyle='#9a9da3'; for(let y=3;y<16;y+=4) g.fillRect(0,y,16,1); g.fillStyle='#7c7f85'; g.fillRect(0,0,1,16); g.fillRect(15,0,1,16); g.fillStyle='#e0b020'; g.fillRect(7,12,2,1); }),
+  auto1: tekstura((g,r)=>{ szum(g,r,['#b3261e','#a8221b','#bd2c23']); g.fillStyle='#1b222c'; g.fillRect(2,5,12,4); g.fillStyle='#8fa6bd'; g.fillRect(3,6,4,2); g.fillRect(9,6,4,2); g.fillStyle='#16181c'; g.fillRect(2,13,3,3); g.fillRect(11,13,3,3); g.fillStyle='#f4e7a0'; g.fillRect(0,10,1,2); }),
+  auto2: tekstura((g,r)=>{ szum(g,r,['#2a5fa8','#27589c','#2f68b5']); g.fillStyle='#1b222c'; g.fillRect(2,5,12,4); g.fillStyle='#8fa6bd'; g.fillRect(3,6,4,2); g.fillRect(9,6,4,2); g.fillStyle='#16181c'; g.fillRect(2,13,3,3); g.fillRect(11,13,3,3); g.fillStyle='#f4e7a0'; g.fillRect(0,10,1,2); }),
+  bariera: tekstura((g,r)=>{ szum(g,r,['#e8b820','#dcae1c','#f0c22a']); g.fillStyle='#1c1c1e'; for(let i=-16;i<16;i+=8) for(let y=0;y<16;y++) g.fillRect(i+y,y,4,1); })
+};
+const MAT = {}; for(const k in TEKS) MAT[k] = new THREE.MeshLambertMaterial({map:TEKS[k]});
+const matKolor = {}; const kolor = c => matKolor[c] || (matKolor[c] = new THREE.MeshLambertMaterial({color:c}));
+const texTwarz = tekstura(g=>{ g.fillStyle='#e8b98a'; g.fillRect(0,0,16,16); g.fillStyle='#3b2a1d'; g.fillRect(0,0,16,4); g.fillStyle='#fff'; g.fillRect(3,7,4,3); g.fillRect(9,7,4,3); g.fillStyle='#1b1b1b'; g.fillRect(5,8,2,2); g.fillRect(9,8,2,2); g.fillStyle='#8a4a3a'; g.fillRect(5,12,6,1); });
+
+/* ---------- mapa: siatka wysokości ---------- */
+const H = new Float32Array(G*G), TYP = new Uint8Array(G*G);
+const swiat = new THREE.Group(); scene.add(swiat);
+const hKom = (ix,iz) => (ix<0||iz<0||ix>=G||iz>=G) ? 99 : H[iz*G+ix];
+const hW = (x,z) => hKom(Math.floor((x+POL)/CS), Math.floor((z+POL)/CS));
+const srodek = i => (i+.5)*CS-POL;
+let wolneKom = [], apteczki = [], amunicje = [], mapaTlo = null;
+const lezace = [];
+function polozBron(x,z,b,rz,staly){
+  const g = new THREE.Group(), B = BRONIE[b];
+  const k = new THREE.Mesh(new THREE.BoxGeometry(.12,.16,b===3?1.1:(b===0?.4:.8)), new THREE.MeshLambertMaterial({color:B.kolor})); g.add(k);
+  const u = new THREE.Mesh(new THREE.BoxGeometry(.1,.26,.14), new THREE.MeshLambertMaterial({color:0x1a1b1f})); u.position.set(0,-.18,.12); g.add(u);
+  const pl = new THREE.Mesh(new THREE.BoxGeometry(1.1,.08,1.1), new THREE.MeshBasicMaterial({color:RZ[rz].kolor})); pl.position.y = -.62; g.add(pl);
+  g.position.set(x,.75,z); scene.add(g);
+  const l = {m:g, x, z, b, rz, t:0, staly, zycie:28}; lezace.push(l); return l;
+}
+function generuj(def){
+  const r = los32(def.ziarno), S = G/2; H.fill(0); TYP.fill(0);
+  const kladz = (x0,z0,w,d,h,t) => { for(let z=z0;z<z0+d;z++) for(let x=x0;x<x0+w;x++){ if(x<0||z<0||x>=G||z>=G) continue;
+    for(const [a,b] of [[x,z],[G-1-x,G-1-z]]){ H[b*G+a] = h; TYP[b*G+a] = t; } } };
+  // boksy garażowe wzdłuż ściany: ścianki działowe, część bram zamknięta, w części stoi auto
+  for(let x=1;x<G-3;x+=3){
+    kladz(x,0,1,4,SUFIT,0);
+    const q = r();
+    if(q<.38) kladz(x+1,3,2,1,SUFIT,1);
+    else if(q<.7) kladz(x+1,0,1,2,1.4,2+Math.floor(r()*2));
+  }
+  // filary co kilka miejsc parkingowych
+  for(let x=5;x<G-4;x+=6) for(let z=7;z<S-3;z+=5) kladz(x,z,1,1,SUFIT,0);
+  // środkowa ściana z trzema przejazdami
+  const przejazd = x => (x>=9&&x<=11) || (x>=S-2&&x<=S+1) || (x>=G-12&&x<=G-10);
+  for(let x=5;x<G-5;x++) if(!przejazd(x)) kladz(x,S-1,1,1,SUFIT,0);
+  // auta zaparkowane pod ścianą
+  for(let x=6;x<G-7;x+=2){ if(przejazd(x)||przejazd(x-1)||przejazd(x+1)) continue; if(r()<.62) kladz(x,S-3,1,2,1.4,2+Math.floor(r()*2)); }
+  // osłony na pasach ruchu: skrzynie, bariery, auta stojące w poprzek
+  for(let n=0;n<14;n++){ const x = 6+Math.floor(r()*(G-13)), z = 6+Math.floor(r()*(S-12)), q = r();
+    if(q<.4) kladz(x,z,1,1,1,4); else if(q<.7) kladz(x,z,2,1,1,5); else kladz(x,z,2,1,1.4,2+Math.floor(r()*2)); }
+  // podest z rampą
+  kladz(S-9,10,4,3,1.5,0); kladz(S-10,10,1,3,1,0); kladz(S-11,10,1,3,.5,0);
+  // strefy startu przy krótszych ścianach zostają puste
+  kladz(0,5,4,G-10,0,0);
+  const odw = new Uint8Array(G*G), start = S*G+2, kol = [start]; odw[start] = 1;
+  while(kol.length){ const k = kol.pop(), x = k%G, z = (k-x)/G;
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=x+dx, b=z+dz; if(a<0||b<0||a>=G||b>=G) continue; const m=b*G+a;
+      if(!odw[m] && Math.abs(H[m]-H[k])<=.5){ odw[m]=1; kol.push(m); } } }
+  wolneKom = []; for(let i=0;i<G*G;i++) if(odw[i] && H[i]===0) wolneKom.push(i);
+  buduj(def);
+}
+function buduj(def){
+  for(const o of swiat.children.slice()){ swiat.remove(o); if(o.geometry) o.geometry.dispose(); }
+  scene.background = new THREE.Color(def.niebo); scene.fog = new THREE.Fog(def.niebo, 22, 105);
+  slonce.intensity = .3;
+  const dane = def.typy.map(()=>({p:[],u:[],n:[]}));
+  const czworo = (d, a,b,c,e, nx,ny,nz, uw,vh, v0) => { d.p.push(...a,...b,...c, ...a,...c,...e); for(let i=0;i<6;i++) d.n.push(nx,ny,nz);
+    d.u.push(0,v0, uw,v0, uw,v0+vh, 0,v0, uw,v0+vh, 0,v0+vh); };
+  for(let z=0;z<G;z++) for(let x=0;x<G;x++){
+    const h = H[z*G+x]; if(h<=0) continue; const d = dane[TYP[z*G+x]], x0=x*CS-POL, x1=x0+CS, z0=z*CS-POL, z1=z0+CS;
+    czworo(d, [x0,h,z1],[x1,h,z1],[x1,h,z0],[x0,h,z0], 0,1,0, 1,1, 0);
+    const bok = (nh, a,b, nx,nz) => { if(nh>=h) return; const y0 = Math.min(nh,h); czworo(d, [a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],h,b[1]],[a[0],h,a[1]], nx,0,nz, 1,(h-y0)/CS, y0/CS); };
+    bok(hKom(x,z+1)>90?0:hKom(x,z+1), [x0,z1],[x1,z1], 0,1); bok(hKom(x,z-1)>90?0:hKom(x,z-1), [x1,z0],[x0,z0], 0,-1);
+    bok(hKom(x+1,z)>90?0:hKom(x+1,z), [x1,z1],[x1,z0], 1,0); bok(hKom(x-1,z)>90?0:hKom(x-1,z), [x0,z0],[x0,z1], -1,0);
+  }
+  dane.forEach((d,i)=>{ if(!d.p.length) return; const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(d.p,3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n,3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(d.u,2));
+    swiat.add(new THREE.Mesh(g, MAT[def.typy[i]])); });
+  const texZiemia = tekstura((g,r)=>szum(g,r,def.ziemia), G);
+  const ziemia = new THREE.Mesh(new THREE.PlaneGeometry(G*CS,G*CS), new THREE.MeshLambertMaterial({map:texZiemia})); ziemia.rotation.x = -Math.PI/2; swiat.add(ziemia);
+  const texMur = TEKS.beton.clone(); texMur.needsUpdate = true; texMur.repeat.set(G,3);
+  for(const [x,z,w,d] of [[0,-POL-1,G*CS+4,2],[0,POL+1,G*CS+4,2],[-POL-1,0,2,G*CS],[POL+1,0,2,G*CS]]){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,6,d), new THREE.MeshLambertMaterial({map:texMur})); m.position.set(x,3,z); swiat.add(m); }
+  // strop garażu z rzędami świetlówek i żółte linie miejsc parkingowych
+  const texStrop = TEKS.beton.clone(); texStrop.needsUpdate = true; texStrop.repeat.set(G,G);
+  const strop = new THREE.Mesh(new THREE.PlaneGeometry(G*CS,G*CS), new THREE.MeshLambertMaterial({map:texStrop})); strop.rotation.x = Math.PI/2; strop.position.y = SUFIT; swiat.add(strop);
+  const matLampa = new THREE.MeshBasicMaterial({color:0xfff4cf}), matLinia = new THREE.MeshBasicMaterial({color:0xe2c02c});
+  for(let x=3;x<G;x+=6) for(let z=5;z<G-4;z+=5){ const l = new THREE.Mesh(new THREE.BoxGeometry(3,.12,.35), matLampa); l.position.set(srodek(x),SUFIT-.08,srodek(z)); swiat.add(l); }
+  for(let x=2;x<G-2;x+=3) for(const zz of [3.6, G-3.6]){ const l = new THREE.Mesh(new THREE.BoxGeometry(.14,.02,3), matLinia); l.position.set(x*CS-POL,.02,zz*CS-POL+(zz<G/2?2.2:-2.2)); swiat.add(l); }
+  // apteczki i amunicja w symetrycznych miejscach
+  for(const p of apteczki.concat(amunicje, lezace)) scene.remove(p.m);
+  lezace.length = 0;
+  apteczki = []; amunicje = [];
+  const r = los32(def.ziarno*3+1), wybierz = () => { for(let i=0;i<200;i++){ const k = wolneKom[Math.floor(r()*wolneKom.length)], x=k%G, z=(k-x)/G; if(x>6 && x<G-7 && z>4 && z<G/2-1) return [x,z]; } return [G/2-6,G/2-8]; };
+  const dodajP = (lista, kolorP, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.6), new THREE.MeshBasicMaterial({color:kolorP})); m.position.set(srodek(x),.7,srodek(z)); scene.add(m); lista.push({m, x:srodek(x), z:srodek(z), t:0}); };
+  for(let i=0;i<3;i++){ const [x,z] = wybierz(); dodajP(apteczki,0x5fe08a,x,z); dodajP(apteczki,0x5fe08a,G-1-x,G-1-z); }
+  for(let i=0;i<3;i++){ const [x,z] = wybierz(); dodajP(amunicje,0xffd23f,x,z); dodajP(amunicje,0xffd23f,G-1-x,G-1-z); }
+  // tło minimapy
+  mapaTlo = document.createElement('canvas'); mapaTlo.width = mapaTlo.height = G*2; const g = mapaTlo.getContext('2d');
+  for(let z=0;z<G;z++) for(let x=0;x<G;x++){ const h = H[z*G+x]; g.fillStyle = h<=0 ? '#232a3a' : (h<2 ? '#6b7388' : '#aab2c8'); g.fillRect(x*2,z*2,2,2); }
+}
+
+/* ---------- postacie z kloców ---------- */
+const KOLORY = [0x2f6fe0, 0xd93a3a];
+const KOLORY_SOLO = [0xd93a3a,0xe07a1f,0x8a4fc9,0x2f9c8a,0xc9a21f,0xd9568f,0x6b8e23,0x8a5a3c,0x5a6b7c];
+const postacie = []; let gracz = null;
+function pudlo(rodzic, mat, w,h,d, x,y,z){ const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat); m.position.set(x,y,z); rodzic.add(m); return m; }
+function zbudujPostac(kol){
+  const g = new THREE.Group(), koszula = kolor(kol), skora = kolor(0xe8b98a), spodnie = kolor(0x2b2f3a);
+  pudlo(g, koszula, .62,.7,.34, 0,1.1,0);
+  const glowa = new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5), [skora,skora,kolor(0x3b2a1d),skora,skora,new THREE.MeshLambertMaterial({map:texTwarz})]); glowa.position.set(0,1.72,0); g.add(glowa);
+  const nogi = [-1,1].map(s=>{ const p = new THREE.Group(); p.position.set(s*.16,.75,0); pudlo(p, spodnie, .28,.75,.3, 0,-.375,0); g.add(p); return p; });
+  const rece = [-1,1].map(s=>{ const p = new THREE.Group(); p.position.set(s*.43,1.4,0); pudlo(p, skora, .2,.66,.22, 0,-.28,0); g.add(p); return p; });
+  rece[1].rotation.x = -1.35; rece[0].rotation.x = -1.1; rece[0].rotation.z = -.5;
+  pudlo(g, kolor(0x1d1f24), .1,.14,.75, .32,1.32,-.55);
+  scene.add(g);
+  return {m:g, nogi, glowa};
+}
+function nowaPostac(druzyna, imie, czyGracz, kol){
+  const p = {kol:kol==null ? KOLORY[druzyna] : kol, poziom:0, smierci:0, druzyna, imie, gracz:czyGracz, x:0,y:0,z:0, vy:0, kat:0, pochyl:0, hp:100, martwy:false, odrodz:0, zab:0, zgony:0, ziemia:true, krok:0,
+    bron:0, mag:30, strzalT:0, przeladT:0, cel:null, mysl:Math.random()*.2, reakcja:0, sciezka:[], sciezkaT:0, bok:1, bokT:0, widziane:null, patrol:null, patrolT:0, czujny:0, widoczny:0};
+  if(!czyGracz) Object.assign(p, zbudujPostac(p.kol));
+  postacie.push(p); return p;
+}
+function dajBron(p){
+  const wyscig = ust.tryb===2;
+  if(p.gracz){
+    p.sloty = wyscig ? [{b:DRABINA[p.poziom], mag:BRONIE[DRABINA[p.poziom]].mag, zapas:999, rz:0}]
+                     : [0,4,2,1,3].map(b=>({b, mag:BRONIE[b].mag, zapas:BRONIE[b].zapas, rz:0}));
+    p.slot = wyscig ? 0 : 3; p.bron = p.sloty[p.slot].b; cel = false; odbicie = 0;
+  }else p.bron = wyscig ? DRABINA[p.poziom] : [1,1,1,4,4,2,3][Math.floor(Math.random()*7)];
+  p.rz = 0; p.mag = BRONIE[p.bron].mag; p.przeladT = 0; p.rozkwit = 0; p.strzalT = .3;
+}
+function odrodzenie(p){
+  if(druzynowy()){                                  // drużyny startują przy przeciwległych ścianach
+    const baza = p.druzyna===0 ? -1 : 1;
+    for(let i=0;i<60;i++){ const x = baza*(POL-1.5-Math.random()*5), z = (Math.random()-.5)*(G*CS-26);
+      if(hW(x,z)===0 && postacie.every(o=>o===p || o.martwy || Math.hypot(o.x-x,o.z-z)>1.2)){ p.x=x; p.z=z; break; } }
+  }else{                                            // każdy na każdego: jak najdalej od pozostałych
+    let naj = -1;
+    for(let i=0;i<30;i++){ const k = wolneKom[Math.floor(Math.random()*wolneKom.length)], x = srodek(k%G), z = srodek(Math.floor(k/G));
+      let d = 1e9; for(const o of postacie) if(o!==p && !o.martwy) d = Math.min(d, Math.hypot(o.x-x,o.z-z));
+      if(d>naj){ naj = d; p.x = x; p.z = z; } }
+  }
+  p.y = 0; p.vy = 0; p.hp = 100; p.martwy = false; p.kat = Math.atan2(p.x, p.z); p.pochyl = 0; p.cel = null; p.sciezka = []; p.widziane = null;
+  dajBron(p);
+  if(p.m) p.m.visible = true;
+}
+
+/* ---------- ruch i kolizje z klockami ---------- */
+const R = .34;
+function zablokowane(x,z,y){ return hW(x-R,z-R)>y+.55 || hW(x+R,z-R)>y+.55 || hW(x-R,z+R)>y+.55 || hW(x+R,z+R)>y+.55; }
+function ruch(p, vx, vz, dt){
+  p.zabl = false;
+  const nx = p.x+vx*dt; if(!zablokowane(nx,p.z,p.y)) p.x = nx; else p.zabl = true;
+  const nz = p.z+vz*dt; if(!zablokowane(p.x,nz,p.y)) p.z = nz; else p.zabl = true;
+  let gh = 0; for(const [a,b] of [[-R,-R],[R,-R],[-R,R],[R,R],[0,0]]){ const h = hW(p.x+a,p.z+b); if(h<=p.y+.55 && h>gh) gh = h; }
+  p.vy -= 22*dt; p.y += p.vy*dt;
+  if(p.y<=gh){ p.y = gh; p.vy = 0; p.ziemia = true; } else p.ziemia = false;
+}
+function widac(ax,ay,az,bx,by,bz){
+  const dx=bx-ax, dy=by-ay, dz=bz-az, d=Math.hypot(dx,dy,dz), n=Math.ceil(d/.5);
+  for(let i=1;i<n;i++){ const t=i/n; if(hW(ax+dx*t,az+dz*t) > ay+dy*t) return false; }
+  return true;
+}
+function wPudlo(ox,oy,oz,dx,dy,dz, x0,y0,z0,x1,y1,z1){
+  let t0 = 0, t1 = 1e9;
+  for(const [o,d,a,b] of [[ox,dx,x0,x1],[oy,dy,y0,y1],[oz,dz,z0,z1]]){
+    if(Math.abs(d)<1e-8){ if(o<a||o>b) return -1; continue; }
+    let ta=(a-o)/d, tb=(b-o)/d; if(ta>tb){ const q=ta; ta=tb; tb=q; } if(ta>t0) t0=ta; if(tb<t1) t1=tb; if(t0>t1) return -1;
+  }
+  return t0;
+}
+function promien(ox,oy,oz,dx,dy,dz,zasieg,strzelec){
+  let tS = zasieg;
+  for(let t=.3;t<zasieg;t+=.3){ const y = oy+dy*t; if(y<0 || y>SUFIT || hW(ox+dx*t,oz+dz*t)>y){ let a=t-.3, b=t; for(let i=0;i<5;i++){ const m=(a+b)/2, ym=oy+dy*m; if(ym<0 || ym>SUFIT || hW(ox+dx*m,oz+dz*m)>ym) b=m; else a=m; } tS=b; break; } }
+  let traf = null, glowa = false;
+  for(const p of postacie){ if(p.martwy || !wrog(p,strzelec)) continue;
+    const tg = wPudlo(ox,oy,oz,dx,dy,dz, p.x-.27,p.y+1.45,p.z-.27, p.x+.27,p.y+1.98,p.z+.27);
+    const tc = wPudlo(ox,oy,oz,dx,dy,dz, p.x-.36,p.y,p.z-.36, p.x+.36,p.y+1.45,p.z+.36);
+    if(tg>=0 && tg<tS){ tS=tg; traf=p; glowa=true; } if(tc>=0 && tc<tS){ tS=tc; traf=p; glowa=false; } }
+  return {t:tS, traf, glowa, x:ox+dx*tS, y:oy+dy*tS, z:oz+dz*tS};
+}
+
+/* ---------- efekty: smugi, kostki, dźwięk ---------- */
+const efekty = [];
+const geoKostka = new THREE.BoxGeometry(1,1,1), matSmuga = new THREE.MeshBasicMaterial({color:0xfff2a0});
+function smuga(ax,ay,az,bx,by,bz){
+  const d = Math.hypot(bx-ax,by-ay,bz-az); if(d<.5) return;
+  const m = new THREE.Mesh(geoKostka, matSmuga); m.scale.set(.04,.04,d); m.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2); m.lookAt(bx,by,bz); scene.add(m);
+  efekty.push({m, zycie:.07, typ:'smuga'});
+}
+function kostki(x,y,z,kolorK,ile,sila){
+  for(let i=0;i<ile;i++){ const m = new THREE.Mesh(geoKostka, kolor(kolorK)); const s = .08+Math.random()*.14; m.scale.set(s,s,s); m.position.set(x,y,z); scene.add(m);
+    efekty.push({m, zycie:.6+Math.random()*.7, typ:'kostka', vx:(Math.random()-.5)*sila, vy:Math.random()*sila, vz:(Math.random()-.5)*sila}); }
+}
+function ruchEfektow(dt){
+  for(let i=efekty.length-1;i>=0;i--){ const e = efekty[i]; e.zycie -= dt;
+    if(e.zycie<=0){ scene.remove(e.m); efekty.splice(i,1); continue; }
+    if(e.typ==='kostka'){ e.vy -= 18*dt; e.m.position.x += e.vx*dt; e.m.position.y += e.vy*dt; e.m.position.z += e.vz*dt;
+      const h = hW(e.m.position.x,e.m.position.z); if(e.m.position.y<h+.05 && h<90){ e.m.position.y = h+.05; e.vy *= -.4; e.vx *= .7; e.vz *= .7; } e.m.rotation.x += dt*6; } }
+}
+let audio = null;
+function dzwiek(typ, glosnosc){
+  try{
+    if(!audio) audio = new (window.AudioContext||window.webkitAudioContext)();
+    const t = audio.currentTime, g = audio.createGain(); g.connect(audio.destination);
+    const o = audio.createOscillator(); o.connect(g);
+    const V = Math.max(.01, glosnosc==null ? .12 : glosnosc);
+    if(typ==='strzal'){ o.type='square'; o.frequency.setValueAtTime(420,t); o.frequency.exponentialRampToValueAtTime(70,t+.09); g.gain.setValueAtTime(V,t); g.gain.exponentialRampToValueAtTime(.001,t+.1); o.start(t); o.stop(t+.11); }
+    else if(typ==='traf'){ o.type='square'; o.frequency.setValueAtTime(900,t); g.gain.setValueAtTime(.08,t); g.gain.exponentialRampToValueAtTime(.001,t+.06); o.start(t); o.stop(t+.07); }
+    else if(typ==='zab'){ o.type='square'; o.frequency.setValueAtTime(520,t); o.frequency.setValueAtTime(780,t+.08); g.gain.setValueAtTime(.1,t); g.gain.exponentialRampToValueAtTime(.001,t+.2); o.start(t); o.stop(t+.21); }
+    else if(typ==='auc'){ o.type='sawtooth'; o.frequency.setValueAtTime(160,t); o.frequency.exponentialRampToValueAtTime(60,t+.15); g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+.16); o.start(t); o.stop(t+.17); }
+    else if(typ==='krok'){ o.type='sine'; o.frequency.setValueAtTime(95,t); o.frequency.exponentialRampToValueAtTime(50,t+.06); g.gain.setValueAtTime(.05,t); g.gain.exponentialRampToValueAtTime(.001,t+.07); o.start(t); o.stop(t+.08); }
+    else { o.type='triangle'; o.frequency.setValueAtTime(660,t); o.frequency.setValueAtTime(990,t+.07); g.gain.setValueAtTime(.09,t); g.gain.exponentialRampToValueAtTime(.001,t+.16); o.start(t); o.stop(t+.17); }
+  }catch(e){}
+}
+
+/* ---------- strzelanie i obrażenia ---------- */
+let stan = 'menu', czas = CZAS_MECZU, wynik = [0,0], zapas = [], magi = [], krew = 0, trafT = 0, odrzut = 0;
+const wpisy = [];
+function strzal(p, ox,oy,oz, kat, pochyl, dodRozrzut){
+  const b = BRONIE[p.bron];
+  for(let i=0;i<b.sruty;i++){
+    const rz = b.rozrzut + dodRozrzut, a = kat + (Math.random()+Math.random()-1)*rz, e = pochyl + (Math.random()+Math.random()-1)*rz;
+    const dx = -Math.sin(a)*Math.cos(e), dy = Math.sin(e), dz = -Math.cos(a)*Math.cos(e);
+    const w = promien(ox,oy,oz,dx,dy,dz,b.zasieg,p);
+    if(!b.wrecz) smuga(ox+dx*.6-Math.cos(a)*.15, oy-.12+dy*.6, oz+dz*.6+Math.sin(a)*.15, w.x,w.y,w.z);
+    if(w.traf){
+      const spadek = b.sruty>1 ? Math.max(.35, 1-w.t/b.zasieg) : 1;
+      obrazenia(w.traf, b.obr*RZ[p.rz||0].mnoz*(w.glowa?b.glowa:1)*spadek, p, w.glowa);
+      kostki(w.x,w.y,w.z, w.traf.kol, 3, 4);
+    }else if(w.t<b.zasieg && !b.wrecz) kostki(w.x,w.y,w.z, 0xbfc4cc, 2, 3);
+  }
+  const d = gracz ? Math.hypot(p.x-gracz.x,p.z-gracz.z) : 0;
+  dzwiek(b.wrecz ? 'klik' : 'strzal', p.gracz ? .13 : Math.max(.01, .1*(1-d/70)));
+}
+function obrazenia(p, ile, kto, glowa){
+  if(p.martwy) return;
+  p.hp -= ile; p.czujny = 3; if(!p.gracz && kto) p.atakujacy = kto;
+  if(kto.gracz){ trafT = .12; dzwiek('traf'); }
+  if(p.gracz){ krew = Math.min(1, krew+.25+ile/100); dzwiek('auc'); }
+  if(p.hp<=0){
+    p.martwy = true; p.odrodz = 3; p.zgony++; kto.zab++; wynik[kto.druzyna]++;
+    kostki(p.x,p.y+1,p.z, p.kol, 16, 7); kostki(p.x,p.y+1.6,p.z, 0xe8b98a, 6, 6);
+    if(p.m) p.m.visible = false;
+    const kl = x => x.gracz || (gracz && !wrog(x,gracz)) ? 'n' : 'c';
+    wpisy.unshift({t:5, html:`<span class="${kl(kto)}">${kto.imie}</span> ${glowa?'◎':'▸'} <span class="${kl(p)}">${p.imie}</span>`}); wpisy.length = Math.min(wpisy.length, 5);
+    if(kto.gracz) dzwiek('zab');
+    if(ust.tryb===0){ if(wynik[kto.druzyna]>=30) koniecMeczu(); }
+    else if(ust.tryb===1){ if(kto.zab>=20){ zwyciezca = kto; koniecMeczu(); } }
+    else{                                             // wyścig zbrojeń: trafienie = lepsza broń, dwa zgony = poziom w dół
+      p.smierci++;
+      if(p.smierci>=2){ p.smierci = 0; if(p.poziom>0){ p.poziom--; if(p.gracz){ awansT = 3; awansTxt = 'DWA ZGONY: SPADEK NA POZIOM '+(p.poziom+1); } } }
+      kto.poziom++; kto.smierci = 0;
+      if(kto.poziom>=DRABINA.length){ kto.poziom = DRABINA.length; zwyciezca = kto; koniecMeczu(); }
+      else{ dajBron(kto); if(kto.gracz){ awansT = 2.5; awansTxt = 'POZIOM '+(kto.poziom+1)+': '+BRONIE[DRABINA[kto.poziom]].nazwa; dzwiek('klik'); } }
+    }
+  }
+}
+let zwyciezca = null, awansT = 0, awansTxt = '';
+
+/* ---------- boty: ścieżki A* i walka ---------- */
+function sciezka(sx,sz,cx,cz){
+  const start = sz*G+sx, cel = cz*G+cx; if(start===cel) return [];
+  const g = new Float32Array(G*G).fill(1e9), f = new Float32Array(G*G).fill(1e9), skad = new Int32Array(G*G).fill(-1), zamk = new Uint8Array(G*G), otw = [start];
+  g[start] = 0; f[start] = 0;
+  while(otw.length){
+    let bi = 0; for(let i=1;i<otw.length;i++) if(f[otw[i]]<f[otw[bi]]) bi = i;
+    const k = otw.splice(bi,1)[0]; if(k===cel) break; if(zamk[k]) continue; zamk[k] = 1;
+    const x = k%G, z = (k-x)/G;
+    for(let dz=-1;dz<=1;dz++) for(let dx=-1;dx<=1;dx++){
+      if(!dx && !dz) continue; const a=x+dx, b=z+dz; if(a<0||b<0||a>=G||b>=G) continue; const m=b*G+a;
+      if(zamk[m] || Math.abs(H[m]-H[k])>.5) continue;
+      if(dx && dz && (Math.abs(H[z*G+a]-H[k])>.5 || Math.abs(H[b*G+x]-H[k])>.5)) continue;
+      const ng = g[k] + (dx&&dz?1.42:1);
+      if(ng<g[m]){ g[m]=ng; skad[m]=k; f[m]=ng+Math.hypot(a-cx,b-cz); otw.push(m); }
+    }
+  }
+  if(skad[cel]<0) return [];
+  const droga = []; for(let k=cel;k!==start && k>=0;k=skad[k]) droga.push(k); return droga.reverse();
+}
+const kom = v => Math.max(0, Math.min(G-1, Math.floor((v+POL)/CS)));
+function bot(p, dt){
+  const S = POZIOMY[druzynowy() && p.druzyna===0 ? Math.max(1, ust.poziom-1) : ust.poziom], b = BRONIE[p.bron];
+  p.czujny = Math.max(0, p.czujny-dt); p.strzalT -= dt;
+  // wypatrywanie przeciwnika
+  p.mysl -= dt;
+  if(p.mysl<=0){
+    p.mysl = .14; let naj = null, nd = 1e9;
+    for(const o of postacie){ if(!wrog(o,p) || o.martwy) continue;
+      const dx=o.x-p.x, dz=o.z-p.z, d=Math.hypot(dx,dz); if(d>80) continue;
+      let r = Math.atan2(-dx,-dz)-p.kat; while(r>Math.PI) r-=2*Math.PI; while(r<-Math.PI) r+=2*Math.PI;
+      if(Math.abs(r)>1.75 && d>9 && p.czujny<=0 && o!==p.atakujacy) continue;                  // poza polem widzenia
+      if(!widac(p.x,p.y+1.6,p.z, o.x,o.y+1.2,o.z)) continue;
+      const waga = d - (o===p.cel?6:0) - (o===p.atakujacy?10:0); if(waga<nd){ nd=waga; naj=o; } }
+    if(naj && naj!==p.cel) p.reakcja = S.reakcja*(.7+Math.random()*.6);
+    p.cel = naj; if(naj){ p.widziane = {x:naj.x, z:naj.z, t:6}; p.celGlowa = Math.random()<S.glowa; }
+  }
+  if(p.widziane){ p.widziane.t -= dt; if(p.widziane.t<=0) p.widziane = null; }
+  // dokąd iść
+  let gx = null, gz = null, walka = false;
+  const c = p.cel, dc = c ? Math.hypot(c.x-p.x,c.z-p.z) : 0;
+  if(p.hp<42){ let nd = 1e9; for(const a of apteczki){ if(a.t>0) continue; const d = Math.hypot(a.x-p.x,a.z-p.z); if(d<nd){ nd=d; gx=a.x; gz=a.z; } } }
+  if(gx===null && p.bron===0 && (!c || dc>16)){ let nd = 70; for(const l of lezace){ if(l.t>0) continue; const d = Math.hypot(l.x-p.x,l.z-p.z); if(d<nd){ nd=d; gx=l.x; gz=l.z; } } }
+  if(gx===null){
+    if(c){ if(dc>b.dystans*1.25){ gx=c.x; gz=c.z; } else walka = true; }
+    else if(p.widziane){ gx=p.widziane.x; gz=p.widziane.z; if(Math.hypot(gx-p.x,gz-p.z)<2.5) p.widziane = null; }
+    else { p.patrolT -= dt;
+      if(!p.patrol || p.patrolT<=0 || Math.hypot(p.patrol.x-p.x,p.patrol.z-p.z)<2.5){ const k = wolneKom[Math.floor(Math.random()*wolneKom.length)], x=k%G; p.patrol = {x:srodek(x), z:srodek((k-x)/G)}; p.patrolT = 14; }
+      gx=p.patrol.x; gz=p.patrol.z; }
+  }
+  let mx = 0, mz = 0;
+  if(gx!==null){
+    p.sciezkaT -= dt;
+    if(p.sciezkaT<=0){ p.sciezkaT = .6+Math.random()*.3; p.sciezka = sciezka(kom(p.x),kom(p.z),kom(gx),kom(gz)); }
+    while(p.sciezka.length){ const k = p.sciezka[0], x=srodek(k%G), z=srodek(Math.floor(k/G)); if(Math.hypot(x-p.x,z-p.z)<.7){ p.sciezka.shift(); continue; } mx=x-p.x; mz=z-p.z; break; }
+    if(!p.sciezka.length && Math.hypot(gx-p.x,gz-p.z)>.5){ mx=gx-p.x; mz=gz-p.z; }
+  }
+  if(c && (walka || gx!==null && dc<b.dystans*1.6)){               // w walce: uniki na boki, trzymanie dystansu
+    p.bokT -= dt; if(p.bokT<=0 || p.zabl){ p.bokT = .45+Math.random()*.9; p.bok = Math.random()<.5 ? -1 : 1; }
+    const kx=(c.x-p.x)/(dc||1), kz=(c.z-p.z)/(dc||1), wprz = dc>b.dystans ? .6 : (dc<b.dystans*.55 ? -.7 : 0);
+    if(walka){ mx = -kz*p.bok + kx*wprz; mz = kx*p.bok + kz*wprz; } else { mx += -kz*p.bok*2; mz += kx*p.bok*2; }
+  }
+  const ml = Math.hypot(mx,mz), szyb = ml>.01 ? 5.3 : 0;
+  ruch(p, ml>.01?mx/ml*szyb:0, ml>.01?mz/ml*szyb:0, dt);
+  p.krok += szyb*dt*2.2;
+  // celowanie
+  let chcKat = ml>.01 ? Math.atan2(-mx,-mz) : p.kat, chcPoch = 0;
+  if(c){ const cy = c.y + (p.celGlowa ? 1.7 : 1.15) - (p.y+1.6); chcKat = Math.atan2(-(c.x-p.x), -(c.z-p.z)); chcPoch = Math.atan2(cy, dc); }
+  let r = chcKat-p.kat; while(r>Math.PI) r-=2*Math.PI; while(r<-Math.PI) r+=2*Math.PI;
+  p.kat += Math.max(-S.obrot*dt, Math.min(S.obrot*dt, r)); p.pochyl += Math.max(-S.obrot*dt, Math.min(S.obrot*dt, chcPoch-p.pochyl));
+  // strzał
+  if(p.przeladT>0){ p.przeladT -= dt; if(p.przeladT<=0) p.mag = b.mag; }
+  else if(c){
+    p.reakcja -= dt;
+    if(p.reakcja<=0 && Math.abs(r)<.14 && p.strzalT<=0 && dc<b.zasieg){
+      strzal(p, p.x,p.y+1.6,p.z, p.kat, p.pochyl, S.rozrzut*(1+dc/70)*(szyb?1.25:1));
+      p.strzalT = b.tempo*(b.auto ? 1.5+Math.random() : 1+Math.random()*.4); if(!b.wrecz) p.mag--;
+      if(p.mag<=0) p.przeladT = b.przelad;
+    }
+  }else if(p.mag<b.mag*.4 && !b.wrecz) p.przeladT = b.przelad;
+  // model
+  p.m.position.set(p.x,p.y,p.z); p.m.rotation.y = p.kat;
+  p.nogi[0].rotation.x = Math.sin(p.krok)*.7*(szyb?1:0); p.nogi[1].rotation.x = -p.nogi[0].rotation.x; p.glowa.rotation.x = p.pochyl;
+}
+
+/* ---------- gracz ---------- */
+const klaw = {}; let mysz = false, cel = false, lunetaOn = false, blokada = false, bezBlokady = false, odbicie = 0, podpowiedz = null, rozrzutTeraz = 0;
+const bronWidok = new THREE.Group(); bronWidok.scale.setScalar(.62); kamera.add(bronWidok);
+const czesciBroni = BRONIE.map((b,i)=>{ const g = new THREE.Group(); bronWidok.add(g);
+  const dl = [.3,.66,.56,.95,.42,.34,.36,.6,.8][i];
+  pudlo(g, kolor(0x24262c), .09,.12,dl, 0,0,-dl/2-.02);                                   // lufa i zamek
+  pudlo(g, kolor(b.kolor), .085,.13,i===0?.1:.3, 0,-.04,.12);                             // kolba / tył
+  pudlo(g, kolor(0x15171b), .07,.22,.1, 0,-.17,-.02);                                     // chwyt
+  if(i===1 || i===4) pudlo(g, kolor(0x15171b), .06,.2,.09, 0,-.17,-.24);                  // magazynek
+  if(i===2) pudlo(g, kolor(0x3a3d44), .11,.08,.3, 0,-.03,-.34);
+  if(i===3) pudlo(g, kolor(0x111317), .08,.08,.36, 0,.12,-.3);                            // luneta
+  pudlo(g, kolor(0x0c0d10), .02,.05,.02, 0,.085,-dl+.02); pudlo(g, kolor(0x0c0d10), .06,.04,.02, 0,.08,-.04);   // muszka i szczerbinka
+  g.userData.dl = dl; return g; });
+const blysk = pudlo(bronWidok, new THREE.MeshBasicMaterial({color:0xffe27a}), .18,.18,.18, 0,0,-.75); blysk.visible = false;
+const slot = () => gracz.sloty[gracz.slot];
+function ustawSlot(i, wymus){
+  const p = gracz; if(!p.sloty[i] || (i===p.slot && !wymus) || p.przeladT>0) return;
+  if(p.sloty[p.slot] && !wymus) p.sloty[p.slot].mag = p.mag;
+  p.slot = i; p.bron = p.sloty[i].b; p.mag = p.sloty[i].mag; p.rz = p.sloty[i].rz; p.strzalT = .32; p.rozkwit = 0; dzwiek('klik');
+}
+function przeladuj(){ const b = BRONIE[gracz.bron], s = slot(); if(gracz.przeladT>0 || gracz.mag>=b.mag || s.zapas<=0) return; gracz.przeladT = b.przelad; cel = false; dzwiek('klik'); }
+function podnies(){
+  const p = gracz, l = podpowiedz; if(!l || p.przeladT>0) return;
+  p.sloty[p.slot].mag = p.mag;
+  let t = p.sloty[1] ? (p.sloty[2] ? (p.slot===0 ? 1 : p.slot) : 2) : 1;                 // wolny slot albo zamiana trzymanej broni
+  if(p.sloty[t]){ const st = p.sloty[t]; polozBron(p.x+Math.sin(p.kat)*1.2, p.z+Math.cos(p.kat)*1.2, st.b, st.rz, false); }
+  p.sloty[t] = {b:l.b, mag:BRONIE[l.b].mag, zapas:BRONIE[l.b].zapas, rz:l.rz};
+  if(l.staly) l.t = 22; else { scene.remove(l.m); lezace.splice(lezace.indexOf(l),1); }
+  podpowiedz = null; ustawSlot(t, true);
+}
+function ruchGracza(dt){
+  const p = gracz, b = BRONIE[p.bron];
+  if(p.martwy) return;
+  const celuje = cel && p.przeladT<=0;
+  lunetaOn = celuje && !!b.luneta;
+  const obr = 2.2*dt*(celuje?.4:1);
+  if(klaw.ArrowLeft) p.kat += obr; if(klaw.ArrowRight) p.kat -= obr; if(klaw.ArrowUp) p.pochyl += obr*.7; if(klaw.ArrowDown) p.pochyl -= obr*.7;
+  // powrót celownika po odrzucie
+  const wraca = Math.min(odbicie, dt*(.25+odbicie*5)); odbicie -= wraca; p.pochyl -= wraca;
+  p.pochyl = Math.max(-1.45, Math.min(1.45, p.pochyl));
+  const f = (klaw.KeyW?1:0)-(klaw.KeyS?1:0), s = (klaw.KeyD?1:0)-(klaw.KeyA?1:0), l = Math.hypot(f,s);
+  const sprint = (klaw.ShiftLeft||klaw.ShiftRight) && f>0 && !celuje;
+  const szyb = l ? (sprint ? 8.6 : 6.2)*(celuje?.55:1) : 0;
+  const sn = Math.sin(p.kat), cs = Math.cos(p.kat);
+  ruch(p, l ? (-sn*f + cs*s)/l*szyb : 0, l ? (-cs*f - sn*s)/l*szyb : 0, dt);
+  if(klaw.Space && p.ziemia){ p.vy = 7.2; p.ziemia = false; }
+  const k0 = Math.floor(p.krok/Math.PI); p.krok += szyb*dt*1.8; if(p.ziemia && Math.floor(p.krok/Math.PI)!==k0) dzwiek('krok');
+  p.strzalT -= dt; p.rozkwit = Math.max(0, p.rozkwit - dt*.07);
+  // aktualny rozrzut: broń + ruch + skok + seria; celowanie przez przyrządy mocno go zmniejsza
+  rozrzutTeraz = (b.rozrzut + (szyb>7 ? .03 : (szyb ? .009 : 0)) + (p.ziemia ? 0 : .045) + p.rozkwit + (b.luneta && !celuje ? .07 : 0)) * (celuje ? .4 : 1);
+  if(p.przeladT>0){ p.przeladT -= dt; if(p.przeladT<=0){ const sl = slot(), ile = Math.min(b.mag-p.mag, sl.zapas); p.mag += ile; if(sl.zapas<900) sl.zapas -= ile; } }
+  const chce = mysz || klaw.KeyF;
+  if(chce && p.strzalT<=0 && p.przeladT<=0){
+    if(p.mag>0){
+      strzal(p, p.x,p.y+1.6,p.z, p.kat, p.pochyl, rozrzutTeraz-b.rozrzut);
+      if(!b.wrecz) p.mag--; p.strzalT = b.tempo; odrzut = 1; if(!b.auto){ mysz = false; klaw.KeyF = false; }
+      const kop = b.kop*(celuje?.7:1); p.pochyl += kop; odbicie += kop*.8; p.kat += (Math.random()-.5)*kop*.7;      // odrzut: lufa idzie w górę i lekko na boki
+      p.rozkwit = Math.min(.04, p.rozkwit + (b.auto ? .0045 : .012));
+    }else{ przeladuj(); mysz = false; }
+  }
+  if(p.mag===0 && p.przeladT<=0 && slot().zapas>0) przeladuj();
+  // broń leżąca w zasięgu ręki
+  podpowiedz = null; let nd = 1.7;
+  for(const q of lezace){ if(q.t>0) continue; const d = Math.hypot(q.x-p.x,q.z-p.z); if(d<nd){ nd = d; podpowiedz = q; } }
+}
+
+/* ---------- pętla ---------- */
+function koniecMeczu(){
+  if(stan!=='gra') return; stan = 'koniec';
+  try{ document.exitPointerLock(); }catch(e){}
+  let tytul;
+  if(ust.tryb===0){ const w = wynik[0]===wynik[1] ? -1 : (wynik[0]>wynik[1] ? 0 : 1); tytul = w<0 ? 'REMIS' : (w===0 ? 'WYGRANA!' : 'PRZEGRANA'); }
+  else{ const z = zwyciezca || postacie.slice().sort((a,b)=>(b.poziom-a.poziom)||(b.zab-a.zab))[0]; tytul = z.gracz ? 'WYGRANA!' : 'WYGRAŁ '+z.imie.toUpperCase(); }
+  $('k-tytul').textContent = tytul;
+  $('k-tabela').innerHTML = tabelaHtml(); $('koniec').hidden = false; $('jeszcze').focus();
+}
+function tabelaHtml(){
+  if(ust.tryb===0){
+    const w = d => postacie.filter(p=>p.druzyna===d).sort((a,b)=>b.zab-a.zab).map(p=>`<tr class="${p.gracz?'ty':''}"><td class="${d?'c':'n'}">${p.imie}</td><td>${p.zab}</td><td>${p.zgony}</td></tr>`).join('');
+    return `<table><tr><th>NIEBIESCY ${wynik[0]}</th><th>TRAF.</th><th>ZGONY</th></tr>${w(0)}<tr><th>CZERWONI ${wynik[1]}</th><th></th><th></th></tr>${w(1)}</table>`;
+  }
+  const wys = ust.tryb===2, lista = postacie.slice().sort((a,b)=>(wys ? b.poziom-a.poziom : 0)||(b.zab-a.zab));
+  return `<table><tr><th>GRACZ</th>${wys?'<th>POZIOM</th>':''}<th>TRAF.</th><th>ZGONY</th></tr>`+lista.map(p=>`<tr class="${p.gracz?'ty':''}"><td>${p.imie}</td>${wys?`<td>${Math.min(p.poziom+1,DRABINA.length)}/${DRABINA.length}</td>`:''}<td>${p.zab}</td><td>${p.zgony}</td></tr>`).join('')+'</table>';
+}
+function nowyMecz(){
+  for(const p of postacie) if(p.m) scene.remove(p.m);
+  postacie.length = 0; wynik = [0,0]; czas = CZAS_MECZU; wpisy.length = 0; krew = 0; zwyciezca = null; awansT = 0;
+  for(const e of efekty) scene.remove(e.m); efekty.length = 0;
+  generuj(MAPY[ust.mapa]);
+  gracz = nowaPostac(0, 'Ty', true);
+  const im = IMIONA.slice().sort(()=>Math.random()-.5);
+  if(druzynowy()){ for(let i=0;i<4;i++) nowaPostac(0, im[i], false); for(let i=4;i<9;i++) nowaPostac(1, im[i], false); }
+  else for(let i=0;i<9;i++) nowaPostac(1, im[i], false, KOLORY_SOLO[i]);
+  for(const p of postacie) odrodzenie(p);
+  $('menu').hidden = true; $('koniec').hidden = true; $('pauza').hidden = true; stan = 'gra';
+  zablokujMysz();
+}
+const mapaC = $('mapa'), mg = mapaC.getContext('2d'); mapaC.width = mapaC.height = G*2;
+function hud(){
+  const p = gracz, b = BRONIE[p.bron], sl = slot();
+  const s = Math.max(0, Math.ceil(czas)), zegar = Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  if(ust.tryb===0) $('wynik').innerHTML = `<span class="n">NIEBIESCY</span><b class="n">${wynik[0]}</b><span id="czas">${zegar}</span><b class="c">${wynik[1]}</b><span class="c">CZERWONI</span>`;
+  else{ const lid = postacie.slice().sort((a,b)=>(ust.tryb===2 ? b.poziom-a.poziom : 0)||(b.zab-a.zab))[0];
+    $('wynik').innerHTML = ust.tryb===2
+      ? `<span class="n">POZIOM</span><b class="n">${p.poziom+1}/${DRABINA.length}</b><span id="czas">${zegar}</span><span class="c">LIDER ${lid.imie.toUpperCase()}</span><b class="c">${lid.poziom+1}</b>`
+      : `<span class="n">TY</span><b class="n">${p.zab}</b><span id="czas">${zegar}</span><b class="c">${lid.zab}</b><span class="c">LIDER ${lid.imie.toUpperCase()}</span>`; }
+  const hp = Math.max(0, Math.round(p.hp)); $('hp').textContent = hp; $('hp-pasek').style.width = hp+'%'; $('hp-pasek').style.background = hp>50 ? 'var(--ziel)' : (hp>25 ? 'var(--zolty)' : 'var(--czerw)');
+  $('b-nazwa').textContent = p.przeladT>0 ? 'PRZEŁADOWANIE' : b.nazwa; $('b-nazwa').style.color = '#'+RZ[p.rz||0].kolor.toString(16).padStart(6,'0');
+  $('b-amun').textContent = p.mag; $('b-zapas').textContent = sl.zapas>900 ? '/ ∞' : '/ '+sl.zapas;
+  $('bronie').innerHTML = p.sloty.map((q,i)=>`<span class="${i===p.slot?'akt':''}" style="${q?'border-bottom-color:#'+RZ[q.rz].kolor.toString(16).padStart(6,'0'):''}">${i+1} ${q?BRONIE[q.b].skrot:'—'}</span>`).join('');
+  $('zabojstwa').innerHTML = wpisy.map(w=>`<div>${w.html}</div>`).join('');
+  $('info').hidden = !p.martwy; if(p.martwy) $('info').textContent = 'TRAFIONY! Powrót za '+Math.ceil(p.odrodz);
+  $('podp').hidden = !(awansT>0); if(awansT>0){ awansT -= .08; $('podp').innerHTML = '<b>'+awansTxt+'</b>'; }
+  // celownik: rozstaw kresek pokazuje prawdziwy rozrzut pocisków na ekranie
+  const c = $('celownik'), pxR = Math.tan(rozrzutTeraz*1.6) * window.innerHeight / (2*Math.tan(kamera.fov*Math.PI/360));
+  c.hidden = lunetaOn || p.martwy; c.style.setProperty('--r', Math.max(3, Math.round(pxR))+'px');
+  c.className = (p.bron===2 || p.bron===7 ? 'kolo' : (p.bron===3 ? 'kropka' : '')) + (trafT>0 ? ' trafienie' : '');
+  $('luneta').hidden = !lunetaOn;
+  $('krew').style.opacity = krew;
+  $('tabela').hidden = !klaw.Tab; if(klaw.Tab) $('tabela').innerHTML = tabelaHtml();
+  mg.drawImage(mapaTlo,0,0);
+  for(const q of lezace){ if(q.t>0) continue; mg.fillStyle = '#'+RZ[q.rz].kolor.toString(16).padStart(6,'0'); mg.fillRect(Math.floor((q.x+POL)/CS*2), Math.floor((q.z+POL)/CS*2), 2, 2); }
+  for(const o of postacie){ if(o.martwy) continue; const w = !o.gracz && wrog(o,gracz); if(w && o.widoczny<=0) continue;
+    mg.fillStyle = o.gracz ? '#ffd23f' : (w ? '#ff4d4d' : '#3d8bff'); mg.fillRect(Math.floor((o.x+POL)/CS*2)-1, Math.floor((o.z+POL)/CS*2)-1, 3, 3); }
+}
+let ostatni = 0, hudT = 0;
+function klatka(t){
+  requestAnimationFrame(klatka);
+  const dt = Math.min(.05, (t-ostatni)/1000 || 0); ostatni = t;
+  if(stan==='gra'){
+    czas -= dt; if(czas<=0) koniecMeczu();
+    ruchGracza(dt);
+    for(const p of postacie){
+      if(p.martwy){ p.odrodz -= dt; if(p.odrodz<=0) odrodzenie(p); continue; }
+      if(!p.gracz) bot(p, dt);
+      for(const a of apteczki) if(a.t<=0 && p.hp<100 && Math.hypot(a.x-p.x,a.z-p.z)<1.1 && p.y<1){ p.hp = Math.min(100, p.hp+50); a.t = 15; if(p.gracz) dzwiek('klik'); }
+      if(p.gracz) for(const a of amunicje) if(a.t<=0 && Math.hypot(a.x-p.x,a.z-p.z)<1.1 && p.y<1){ for(const q of p.sloty) if(q) q.zapas = BRONIE[q.b].zapas; a.t = 15; dzwiek('klik'); }
+      if(!p.gracz && p.bron===0) for(const l of lezace) if(l.t<=0 && Math.hypot(l.x-p.x,l.z-p.z)<1.2){ p.bron = l.b; p.rz = l.rz; p.mag = BRONIE[l.b].mag; p.przeladT = 0; if(l.staly) l.t = 22; else { scene.remove(l.m); lezace.splice(lezace.indexOf(l),1); } break; }
+      if(!p.gracz && wrog(p,gracz)){ p.widoczny -= dt; if(Math.random()<dt*6 && !gracz.martwy && widac(gracz.x,gracz.y+1.6,gracz.z, p.x,p.y+1.2,p.z)) p.widoczny = 1.2; }
+    }
+    for(const a of apteczki.concat(amunicje)){ a.t -= dt; a.m.visible = a.t<=0; a.m.rotation.y += dt*2; a.m.position.y = .7+Math.sin(t/300+a.x)*.12; }
+    for(let i=lezace.length-1;i>=0;i--){ const l = lezace[i]; l.t -= dt; l.m.visible = l.t<=0; l.m.rotation.y += dt*1.6;
+      if(!l.staly){ l.zycie -= dt; if(l.zycie<=0){ scene.remove(l.m); lezace.splice(i,1); } } }
+    for(const w of wpisy) w.t -= dt; while(wpisy.length && wpisy[wpisy.length-1].t<=0) wpisy.pop();
+    ruchEfektow(dt);
+    krew = Math.max(0, krew-dt*.7); trafT -= dt; odrzut = Math.max(0, odrzut-dt*7);
+  }
+  if(gracz){
+    const p = gracz, bob = p.ziemia ? Math.sin(p.krok)*.035 : 0;
+    kamera.position.set(p.x, p.y+1.6+bob, p.z); kamera.rotation.set(p.pochyl, p.kat, 0);
+    const b = BRONIE[p.bron], celuje = cel && p.przeladT<=0 && !p.martwy;
+    const chcFov = celuje ? b.fov : 74; if(Math.abs(kamera.fov-chcFov)>.2){ kamera.fov += (chcFov-kamera.fov)*.3; kamera.updateProjectionMatrix(); }
+    czesciBroni.forEach((g,i)=>g.visible = i===p.bron && !lunetaOn && !p.martwy);
+    // broń w dłoni: przy celowaniu wędruje na środek, tak że patrzysz przez muszkę i szczerbinkę
+    const kx = celuje ? 0 : .2, ky = (celuje ? -.062 : -.2) + bob*(celuje?.2:.6) - (p.przeladT>0?.25:0);
+    bronWidok.position.x += (kx-bronWidok.position.x)*.3; bronWidok.position.y += (ky-bronWidok.position.y)*.3; bronWidok.position.z += ((celuje ? -.56 : -.3)+odrzut*.07-bronWidok.position.z)*.4;      // przy celowaniu broń odsuwa się od oka, żeby nie zasłaniać widoku
+    bronWidok.rotation.x = odrzut*.1 - (p.przeladT>0?.6:0);
+    blysk.position.z = -czesciBroni[p.bron].userData.dl-.12; blysk.visible = odrzut>.75 && !lunetaOn;
+    hudT += dt; if(hudT>.08){ hudT = 0; hud(); }
+  }else{                                             // menu: kamera krąży nad mapą
+    kamera.position.set(Math.cos(t/9000)*46, 26, Math.sin(t/9000)*46); kamera.lookAt(0,2,0);
+  }
+  renderer.render(scene, kamera);
+}
+
+/* ---------- sterowanie ---------- */
+function zablokujMysz(){
+  if(bezBlokady) return;
+  try{ const o = canvas.requestPointerLock(); if(o && o.catch) o.catch(()=>{ bezBlokady = true; }); }catch(e){ bezBlokady = true; }
+}
+document.addEventListener('pointerlockchange', ()=>{
+  blokada = document.pointerLockElement===canvas;
+  if(!blokada && stan==='gra' && !bezBlokady){ stan = 'pauza'; $('pauza').hidden = false; mysz = false; for(const k in klaw) klaw[k] = false; }
+});
+document.addEventListener('pointerlockerror', ()=>{ bezBlokady = true; });
+function wznow(){ if(stan!=='pauza') return; $('pauza').hidden = true; stan = 'gra'; zablokujMysz(); }
+$('wroc').addEventListener('click', wznow); $('pauza').addEventListener('click', wznow);
+document.addEventListener('mousemove', e=>{
+  if(stan!=='gra' || !gracz || gracz.martwy || (!blokada && !bezBlokady)) return;
+  if(bezBlokady && !(e.buttons&1) && !(e.buttons&2)) return;                  // bez blokady: celowanie z wciśniętym przyciskiem
+  const cz = .0023*(kamera.fov/74);
+  gracz.kat -= e.movementX*cz; gracz.pochyl = Math.max(-1.45, Math.min(1.45, gracz.pochyl - e.movementY*cz));
+});
+canvas.addEventListener('mousedown', e=>{
+  if(stan!=='gra') return;
+  if(!blokada && !bezBlokady){ zablokujMysz(); return; }
+  if(e.button===0) mysz = true;
+  if(e.button===2) cel = true;                      // prawy przycisk: celowanie przez przyrządy (snajperka: luneta)
+});
+document.addEventListener('mouseup', e=>{ if(e.button===0) mysz = false; if(e.button===2) cel = false; });
+document.addEventListener('contextmenu', e=>e.preventDefault());
+document.addEventListener('wheel', e=>{ if(stan!=='gra' || !gracz || gracz.martwy) return;
+  const n = gracz.sloty.length; if(n>1) ustawSlot((gracz.slot+(e.deltaY>0?1:n-1))%n); }, {passive:true});
+window.addEventListener('keydown', e=>{
+  if(stan==='gra'){
+    if(['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+    klaw[e.code] = true;
+    if(e.repeat || !gracz || gracz.martwy) return;
+    for(let i=0;i<5;i++) if(e.code==='Digit'+(i+1)) ustawSlot(i);
+    if(e.code==='KeyR') przeladuj();
+    if(e.code==='KeyQ') cel = !cel;
+    if(e.code==='Escape' && bezBlokady){ stan = 'pauza'; $('pauza').hidden = false; }
+  }else if(e.code==='Enter'){ if(stan==='menu' || stan==='koniec') nowyMecz(); else if(stan==='pauza') wznow(); }
+});
+window.addEventListener('keyup', e=>{ klaw[e.code] = false; });
+window.addEventListener('blur', ()=>{ for(const k in klaw) klaw[k] = false; mysz = false; });
+
+/* ---------- menu ---------- */
+function przyciski(kont, lista, biezacy, klik){
+  kont.innerHTML = '';
+  lista.forEach((opis,i)=>{ const b = document.createElement('button'); b.className = 'opcja'; b.type = 'button'; b.id = kont.id+'-'+i; b.textContent = opis;
+    b.setAttribute('aria-pressed', i===biezacy()); b.addEventListener('click', ()=>{ klik(i); menu(); }); kont.appendChild(b); });
+}
+function menu(){
+  przyciski($('w-poziom'), POZIOMY.map(p=>p.nazwa), ()=>ust.poziom, i=>{ ust.poziom = i; });
+  przyciski($('w-mapa'), MAPY.map(m=>m.nazwa), ()=>ust.mapa, i=>{ ust.mapa = i; generuj(MAPY[i]); });
+  przyciski($('w-tryb'), TRYBY.map(m=>m.nazwa), ()=>ust.tryb, i=>{ ust.tryb = i; });
+  $('opis-trybu').textContent = TRYBY[ust.tryb].opis;
+}
+function doMenu(){ for(const p of postacie) if(p.m) scene.remove(p.m); postacie.length = 0; gracz = null; stan = 'menu'; $('koniec').hidden = true; $('menu').hidden = false; }
+$('start').addEventListener('click', nowyMecz); $('jeszcze').addEventListener('click', nowyMecz); $('do-menu').addEventListener('click', doMenu);
+generuj(MAPY[0]); menu();
+requestAnimationFrame(klatka);
+window.__gra = {postacie, ust, lezace, stan:()=>stan, wynik:()=>wynik, gracz:()=>gracz, czas:()=>czas, klaw, ustaw:o=>{ if(o.bezBlokady!=null) bezBlokady = o.bezBlokady; }};
+})();
+</script>
