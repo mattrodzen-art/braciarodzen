@@ -50,6 +50,8 @@ body.gra, body.gra #scena{cursor:none}
 #luneta::before,#luneta::after{content:"";position:absolute;background:#000}
 #luneta::before{left:50%;top:calc(50% - 28vmin);width:2px;height:56vmin;transform:translateX(-1px);clip-path:polygon(0 0,100% 0,100% 47%,0 47%,0 53%,100% 53%,100% 100%,0 100%)}
 #luneta::after{top:50%;left:calc(50% - 28vmin);height:2px;width:56vmin;transform:translateY(-1px);clip-path:polygon(0 0,47% 0,47% 100%,0 100%,0 0,53% 0,100% 0,100% 100%,53% 100%,53% 0)}
+#kup{position:fixed;z-index:3;left:50%;top:46%;transform:translate(-50%,-50%);background:var(--panel);border:3px solid var(--ramka);padding:10px 14px;font-family:var(--font-piks);font-size:10px;line-height:1.9;display:flex;flex-direction:column;pointer-events:none}
+#kup b{color:var(--zolty);font-size:12px} #kup .brak{color:var(--szary);opacity:.6} #kup .ma{color:var(--ziel)}
 #podp{position:fixed;z-index:3;left:50%;top:62%;transform:translateX(-50%);background:var(--panel);border:3px solid var(--ramka);padding:6px 12px;font-family:var(--font-piks);font-size:10px;pointer-events:none;white-space:nowrap}
 #podp b{color:var(--zolty)}
 #luneta{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle at center,transparent 0 28vmin,#000 28.4vmin)}
@@ -87,6 +89,7 @@ tr.ty td{color:var(--zolty)}
 <div id="luneta" hidden></div>
 <div id="krew"></div>
 <div id="info" hidden></div>
+<div id="kup" hidden></div>
 <div id="tabela" hidden></div>
 
 <div class="zaslona" id="menu">
@@ -100,6 +103,7 @@ tr.ty td{color:var(--zolty)}
       <dt>W A S D</dt><dd>ruch, Shift — sprint, Spacja — skok</dd>
       <dt>MYSZ</dt><dd>lewy przycisk — strzał, prawy (trzymaj) — celowanie przez przyrządy albo lunetę</dd>
       <dt>1–5</dt><dd>wybór broni, kółko myszy też; R — przeładowanie</dd>
+      <dt>E</dt><dd>tryb ŁADUNEK: trzymaj, żeby podłożyć albo rozbroić; 1–6 kupuje broń przed rundą, B otwiera sklep także w trakcie rundy</dd>
       <dt>TAB</dt><dd>tabela wyników; Esc — pauza</dd>
       <dt>BEZ MYSZY</dt><dd>strzałki — celowanie, F — strzał, Q — przyrządy</dd>
     </dl>
@@ -128,7 +132,8 @@ const MAPY = [
 const TRYBY = [
   {nazwa:'DRUŻYNOWY', opis:'5 na 5, wszystkie bronie pod klawiszami 1–5. Wygrywa drużyna z 30 trafieniami.'},
   {nazwa:'KAŻDY NA KAŻDEGO', opis:'Wszyscy przeciwko wszystkim. Wygrywa pierwszy z 20 trafieniami.'},
-  {nazwa:'WYŚCIG ZBROJEŃ', opis:'Każde trafienie daje następną broń: pistolet, rewolwer, pistolet maszynowy, strzelba, dubeltówka, karabin, karabin maszynowy, snajperka i na końcu nóż. Dwa zgony cofają o jeden poziom. Wygrywa ten, kto trafi nożem.'}
+  {nazwa:'WYŚCIG ZBROJEŃ', opis:'Każde trafienie daje następną broń: pistolet, rewolwer, pistolet maszynowy, strzelba, dubeltówka, karabin, karabin maszynowy, snajperka i na końcu nóż. Dwa zgony cofają o jeden poziom. Wygrywa ten, kto trafi nożem.'},
+  {nazwa:'ŁADUNEK', opis:'Rundy 5 na 5 bez odradzania. Atakujący muszą podłożyć ładunek w strefie A albo B, obrońcy mają go rozbroić albo nie dopuścić do podłożenia. Przed każdą rundą kupujesz broń za zarobione pieniądze. Gra do 7 wygranych rund, po 6 rundach zmiana stron.'}
 ];
 // broń trzeba znaleźć na mapie; każda ma jeden z trzech stopni rzadkości
 const BRONIE = [
@@ -146,7 +151,7 @@ const RZ = [{nazwa:'zwykła', kolor:0xb8bec9, mnoz:1}, {nazwa:'rzadka', kolor:0x
 const DRABINA = [0,6,4,2,7,1,8,3,5];          // kolejność broni w wyścigu zbrojeń
 const IMIONA = ['Zenek','Ryba','Kluska','Burak','Żaba','Pączek','Grom','Śruba','Kefir','Bąbel','Wiór'];
 const ust = {poziom:1, mapa:0, tryb:0};
-const druzynowy = () => ust.tryb===0;
+const druzynowy = () => ust.tryb===0 || ust.tryb===3;
 const wrog = (a,b) => a!==b && (!druzynowy() || a.druzyna!==b.druzyna);
 
 /* ---------- renderer: niska rozdzielczość = grube piksele ---------- */
@@ -196,6 +201,15 @@ const hW = (x,z) => hKom(Math.floor((x+POL)/CS), Math.floor((z+POL)/CS));
 const srodek = i => (i+.5)*CS-POL;
 let wolneKom = [], apteczki = [], amunicje = [], mapaTlo = null;
 const lezace = [];
+/* ---------- tryb ŁADUNEK: rundy, pieniądze, kupowanie ---------- */
+const STREFY = [{n:'A', x:(G-6.5)*CS-POL, z:9.5*CS-POL}, {n:'B', x:(G-6.5)*CS-POL, z:(G-9.5)*CS-POL}];
+const KUPNO = [{nazwa:'Pistolet maszynowy', b:4, cena:1200}, {nazwa:'Strzelba', b:2, cena:1500}, {nazwa:'Karabin', b:1, cena:2700},
+  {nazwa:'Karabin maszynowy', b:8, cena:3600}, {nazwa:'Snajperka', b:3, cena:4500}, {nazwa:'Kamizelka (+50 życia)', pancerz:true, cena:650}];
+const R = {nr:0, wyn:[0,0], faza:'', t:0, atak:0, kasa:800, bron:0, pancerz:false, lad:null, plant:0, def:0, cel:null, pik:0, tekst:''};
+const ladM = new THREE.Group();
+{ const a = new THREE.Mesh(new THREE.BoxGeometry(.5,.3,.34), new THREE.MeshLambertMaterial({color:0x2a2d33})); a.position.y = .15; ladM.add(a);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.12), new THREE.MeshBasicMaterial({color:0xff2a1a})); b.position.set(.12,.34,0); ladM.add(b); ladM.userData.lampka = b; }
+ladM.visible = false; scene.add(ladM);
 function polozBron(x,z,b,rz,staly){
   const g = new THREE.Group(), B = BRONIE[b];
   const k = new THREE.Mesh(new THREE.BoxGeometry(.12,.16,b===3?1.1:(b===0?.4:.8)), new THREE.MeshLambertMaterial({color:B.kolor})); g.add(k);
@@ -229,6 +243,7 @@ function generuj(def){
   kladz(S-9,10,4,3,1.5,0); kladz(S-10,10,1,3,1,0); kladz(S-11,10,1,3,.5,0);
   // strefy startu przy krótszych ścianach zostają puste
   kladz(0,5,4,G-10,0,0);
+  kladz(G-9,7,5,5,0,0); kladz(G-9,G-12,5,5,0,0);      // strefy A i B po stronie obrońców
   const odw = new Uint8Array(G*G), start = S*G+2, kol = [start]; odw[start] = 1;
   while(kol.length){ const k = kol.pop(), x = k%G, z = (k-x)/G;
     for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=x+dx, b=z+dz; if(a<0||b<0||a>=G||b>=G) continue; const m=b*G+a;
@@ -272,6 +287,14 @@ function buduj(def){
   const dodajP = (lista, kolorP, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.6), new THREE.MeshBasicMaterial({color:kolorP})); m.position.set(srodek(x),.7,srodek(z)); scene.add(m); lista.push({m, x:srodek(x), z:srodek(z), t:0}); };
   for(let i=0;i<3;i++){ const [x,z] = wybierz(); dodajP(apteczki,0x5fe08a,x,z); dodajP(apteczki,0x5fe08a,G-1-x,G-1-z); }
   for(let i=0;i<3;i++){ const [x,z] = wybierz(); dodajP(amunicje,0xffd23f,x,z); dodajP(amunicje,0xffd23f,G-1-x,G-1-z); }
+  // strefy podkładania ładunku
+  for(const st of STREFY){
+    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(255,80,60,.35)'; g.fillRect(0,0,32,32); g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.strokeRect(1.5,1.5,29,29);
+    g.fillStyle = '#fff'; g.font = 'bold 22px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(st.n,16,17);
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(8,8), new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false})); m.rotation.x = -Math.PI/2; m.position.set(st.x,.03,st.z); swiat.add(m);
+  }
   // tło minimapy
   mapaTlo = document.createElement('canvas'); mapaTlo.width = mapaTlo.height = G*2; const g = mapaTlo.getContext('2d');
   for(let z=0;z<G;z++) for(let x=0;x<G;x++){ const h = H[z*G+x]; g.fillStyle = h<=0 ? '#232a3a' : (h<2 ? '#6b7388' : '#aab2c8'); g.fillRect(x*2,z*2,2,2); }
@@ -301,6 +324,12 @@ function nowaPostac(druzyna, imie, czyGracz, kol){
 }
 function dajBron(p){
   const wyscig = ust.tryb===2;
+  if(ust.tryb===3){                                // ładunek: to, co kupiłeś; boty zbroją się wraz z kolejnymi rundami
+    if(p.gracz){ p.sloty = [{b:0, mag:BRONIE[0].mag, zapas:999, rz:0}]; if(R.bron) p.sloty.push({b:R.bron, mag:BRONIE[R.bron].mag, zapas:BRONIE[R.bron].zapas, rz:0});
+      p.slot = R.bron ? 1 : 0; p.bron = p.sloty[p.slot].b; cel = false; odbicie = 0; }
+    else p.bron = (R.nr===1 || R.nr===7) ? 0 : [4,4,2,1,1,1,8,3][Math.floor(Math.random()*8)];
+    p.rz = 0; p.mag = BRONIE[p.bron].mag; p.przeladT = 0; p.rozkwit = 0; p.strzalT = .3; return;
+  }
   if(p.gracz){
     p.sloty = wyscig ? [{b:DRABINA[p.poziom], mag:BRONIE[DRABINA[p.poziom]].mag, zapas:999, rz:0}]
                      : [0,4,2,1,3].map(b=>({b, mag:BRONIE[b].mag, zapas:BRONIE[b].zapas, rz:0}));
@@ -310,7 +339,7 @@ function dajBron(p){
 }
 function odrodzenie(p){
   if(druzynowy()){                                  // drużyny startują przy przeciwległych ścianach
-    const baza = p.druzyna===0 ? -1 : 1;
+    const baza = ust.tryb===3 ? (p.druzyna===R.atak ? -1 : 1) : (p.druzyna===0 ? -1 : 1);      // atakujący zawsze od zachodu
     for(let i=0;i<60;i++){ const x = baza*(POL-1.5-Math.random()*5), z = (Math.random()-.5)*(G*CS-26);
       if(hW(x,z)===0 && postacie.every(o=>o===p || o.martwy || Math.hypot(o.x-x,o.z-z)>1.2)){ p.x=x; p.z=z; break; } }
   }else{                                            // każdy na każdego: jak najdalej od pozostałych
@@ -325,13 +354,13 @@ function odrodzenie(p){
 }
 
 /* ---------- ruch i kolizje z klockami ---------- */
-const R = .34;
-function zablokowane(x,z,y){ return hW(x-R,z-R)>y+.55 || hW(x+R,z-R)>y+.55 || hW(x-R,z+R)>y+.55 || hW(x+R,z+R)>y+.55; }
+const PR = .34;
+function zablokowane(x,z,y){ return hW(x-PR,z-PR)>y+.55 || hW(x+PR,z-PR)>y+.55 || hW(x-PR,z+PR)>y+.55 || hW(x+PR,z+PR)>y+.55; }
 function ruch(p, vx, vz, dt){
   p.zabl = false;
   const nx = p.x+vx*dt; if(!zablokowane(nx,p.z,p.y)) p.x = nx; else p.zabl = true;
   const nz = p.z+vz*dt; if(!zablokowane(p.x,nz,p.y)) p.z = nz; else p.zabl = true;
-  let gh = 0; for(const [a,b] of [[-R,-R],[R,-R],[-R,R],[R,R],[0,0]]){ const h = hW(p.x+a,p.z+b); if(h<=p.y+.55 && h>gh) gh = h; }
+  let gh = 0; for(const [a,b] of [[-PR,-PR],[PR,-PR],[-PR,PR],[PR,PR],[0,0]]){ const h = hW(p.x+a,p.z+b); if(h<=p.y+.55 && h>gh) gh = h; }
   p.vy -= 22*dt; p.y += p.vy*dt;
   if(p.y<=gh){ p.y = gh; p.vy = 0; p.ziemia = true; } else p.ziemia = false;
 }
@@ -425,6 +454,13 @@ function obrazenia(p, ile, kto, glowa){
     wpisy.unshift({t:5, html:`<span class="${kl(kto)}">${kto.imie}</span> ${glowa?'◎':'▸'} <span class="${kl(p)}">${p.imie}</span>`}); wpisy.length = Math.min(wpisy.length, 5);
     if(kto.gracz) dzwiek('zab');
     if(ust.tryb===0){ if(wynik[kto.druzyna]>=30) koniecMeczu(); }
+    else if(ust.tryb===3){                            // bez odradzania do końca rundy
+      p.odrodz = 1e9;
+      if(kto.gracz) R.kasa += 300;
+      if(p.gracz){ R.bron = 0; R.pancerz = false; }
+      if(R.lad && R.lad.stan==='niesiony' && R.lad.kto===p){ R.lad.stan = 'lezy'; R.lad.x = p.x; R.lad.z = p.z; ladM.position.set(p.x,0,p.z); ladM.visible = true; }
+      sprawdzRunde();
+    }
     else if(ust.tryb===1){ if(kto.zab>=20){ zwyciezca = kto; koniecMeczu(); } }
     else{                                             // wyścig zbrojeń: trafienie = lepsza broń, dwa zgony = poziom w dół
       p.smierci++;
@@ -436,6 +472,74 @@ function obrazenia(p, ile, kto, glowa){
   }
 }
 let zwyciezca = null, awansT = 0, awansTxt = '';
+function nowaRunda(){
+  R.nr++; if(R.nr===7) R.atak = 1-R.atak;            // zmiana stron po sześciu rundach
+  R.faza = 'zakupy'; R.t = 8; R.plant = 0; R.def = 0; R.kupOtw = false; ladM.visible = false;
+  for(const p of postacie){ p.plant = 0; p.def = 0; odrodzenie(p); if(p.m){ p.m.position.set(p.x,p.y,p.z); p.m.rotation.y = p.kat; } }
+  if(R.pancerz) gracz.hp = 150;
+  const at = postacie.filter(p=>p.druzyna===R.atak), ob = postacie.filter(p=>p.druzyna!==R.atak);
+  R.lad = {stan:'niesiony', kto:at.find(p=>p.gracz) || at[Math.floor(Math.random()*at.length)], x:0, z:0, t:0};
+  R.cel = STREFY[Math.floor(Math.random()*2)];
+  ob.forEach((p,i)=>{ p.strefa = STREFY[i%2]; p.wartT = 0; });
+  R.tekst = (gracz.druzyna===R.atak ? 'ATAKUJESZ' + (R.lad.kto===gracz ? ' — NIESIESZ ŁADUNEK' : '') : 'BRONISZ STREF A I B') + (R.nr===7 ? ' · ZMIANA STRON' : '');
+}
+function koniecRundy(druz, powod){
+  if(R.faza!=='walka') return;
+  R.faza = 'koniec'; R.t = 4.5; R.wyn[druz]++;
+  R.kasa += druz===gracz.druzyna ? 3000 : 1500;
+  R.tekst = powod + ' — rundę wygrywają ' + (druz===0 ? 'NIEBIESCY' : 'CZERWONI');
+  dzwiek(druz===gracz.druzyna ? 'zab' : 'auc');
+}
+function sprawdzRunde(){
+  if(R.faza!=='walka') return;
+  const zyje = d => postacie.some(p=>p.druzyna===d && !p.martwy), at = R.atak, ob = 1-at;
+  if(!zyje(ob)) koniecRundy(at, 'Obrońcy wyeliminowani');
+  else if(!zyje(at) && R.lad.stan!=='podlozony') koniecRundy(ob, 'Atakujący wyeliminowani');
+}
+function podloz(x,z){ R.lad.stan = 'podlozony'; R.lad.x = x; R.lad.z = z; R.lad.t = 35; ladM.position.set(x,0,z); ladM.visible = true; R.tekst = 'ŁADUNEK PODŁOŻONY!'; R.tekstT = 3; dzwiek('klik'); }
+function kup(i){
+  const k = KUPNO[i]; if(!k || R.faza==='koniec' || gracz.martwy || R.kasa<k.cena) return;
+  if(k.pancerz){ if(R.pancerz) return; R.pancerz = true; gracz.hp = 150; } else { if(R.bron===k.b) return; R.bron = k.b; dajBron(gracz); }
+  R.kasa -= k.cena; dzwiek('klik');
+}
+function rundaTick(dt){
+  R.t -= dt;
+  const L = R.lad, g = gracz;
+  if(R.faza==='zakupy'){ if(R.t<=0){ R.faza = 'walka'; R.t = 105; R.tekst = ''; } return; }
+  if(R.faza==='koniec'){ if(R.t<=0){ if(R.wyn[0]>=7 || R.wyn[1]>=7) koniecMeczu(); else nowaRunda(); } return; }
+  if(L.stan==='lezy') for(const p of postacie) if(!p.martwy && p.druzyna===R.atak && Math.hypot(p.x-L.x,p.z-L.z)<1.3){ L.stan = 'niesiony'; L.kto = p; ladM.visible = false; break; }
+  // gracz: podkładanie i rozbrajanie klawiszem E
+  const wStrefie = STREFY.some(st=>Math.abs(g.x-st.x)<4 && Math.abs(g.z-st.z)<4);
+  if(!g.martwy && klaw.KeyE && L.stan==='niesiony' && L.kto===g && wStrefie){ R.plant += dt; if(R.plant>=3){ R.plant = 0; podloz(g.x,g.z); } } else R.plant = 0;
+  if(!g.martwy && klaw.KeyE && L.stan==='podlozony' && g.druzyna!==R.atak && Math.hypot(g.x-L.x,g.z-L.z)<2.2){ R.def += dt; if(R.def>=5){ L.stan = 'rozbrojony'; koniecRundy(1-R.atak, 'Ładunek rozbrojony'); } } else R.def = 0;
+  if(L.stan==='podlozony'){
+    L.t -= dt; R.pik -= dt;
+    if(R.pik<=0){ R.pik = Math.max(.12, L.t/22); dzwiek('traf'); ladM.userData.lampka.visible = !ladM.userData.lampka.visible; }
+    if(L.t<=0){ kostki(L.x,1,L.z,0xff8a1f,60,16); kostki(L.x,1,L.z,0xffd23f,40,12); dzwiek('strzal',.3);
+      for(const p of postacie) if(!p.martwy && Math.hypot(p.x-L.x,p.z-L.z)<9) obrazenia(p, 200, L.kto, false);
+      ladM.visible = false; L.stan = 'wybuchl'; koniecRundy(R.atak, 'Ładunek wybuchł'); }
+  }else if(R.t<=0) koniecRundy(1-R.atak, 'Koniec czasu');
+}
+// cele botów w trybie ładunku
+function taktyka(p, dt, c){
+  const L = R.lad;
+  if(p.druzyna===R.atak){
+    if(L.stan==='lezy') return {x:L.x, z:L.z};
+    if(L.stan==='niesiony'){
+      if(L.kto===p){ const st = R.cel;
+        if(Math.abs(p.x-st.x)<3 && Math.abs(p.z-st.z)<3 && !c){ p.plant += dt; if(p.plant>3.2){ p.plant = 0; podloz(p.x,p.z); } return {x:p.x, z:p.z, stoj:true}; }
+        p.plant = 0; return st; }
+      return L.kto.gracz ? {x:L.kto.x, z:L.kto.z} : R.cel;                 // eskorta niosącego
+    }
+    return {x:L.x+((p.imie.length%3)-1)*5, z:L.z+((p.imie.length%2)*2-1)*5};   // pilnowanie podłożonego ładunku
+  }
+  if(L.stan==='podlozony'){
+    if(Math.hypot(p.x-L.x,p.z-L.z)<1.9 && !c){ p.def += dt; if(p.def>5){ p.def = 0; L.stan = 'rozbrojony'; koniecRundy(1-R.atak, 'Ładunek rozbrojony'); } return {x:p.x, z:p.z, stoj:true}; }
+    p.def = 0; return {x:L.x, z:L.z};
+  }
+  p.wartT -= dt; if(p.wartT<=0 || !p.wart){ p.wartT = 5+Math.random()*4; p.wart = {x:p.strefa.x-6+Math.random()*10, z:p.strefa.z-7+Math.random()*14}; }
+  return hW(p.wart.x,p.wart.z)===0 ? p.wart : p.strefa;
+}
 
 /* ---------- boty: ścieżki A* i walka ---------- */
 function sciezka(sx,sz,cx,cz){
@@ -480,6 +584,8 @@ function bot(p, dt){
   const c = p.cel, dc = c ? Math.hypot(c.x-p.x,c.z-p.z) : 0;
   if(p.hp<42){ let nd = 1e9; for(const a of apteczki){ if(a.t>0) continue; const d = Math.hypot(a.x-p.x,a.z-p.z); if(d<nd){ nd=d; gx=a.x; gz=a.z; } } }
   if(gx===null && p.bron===0 && (!c || dc>16)){ let nd = 70; for(const l of lezace){ if(l.t>0) continue; const d = Math.hypot(l.x-p.x,l.z-p.z); if(d<nd){ nd=d; gx=l.x; gz=l.z; } } }
+  let stoj = false;
+  if(gx===null && ust.tryb===3){ const tk = taktyka(p, dt, c); if(tk && (!c || tk.stoj)){ gx = tk.x; gz = tk.z; stoj = !!tk.stoj; } }
   if(gx===null){
     if(c){ if(dc>b.dystans*1.25){ gx=c.x; gz=c.z; } else walka = true; }
     else if(p.widziane){ gx=p.widziane.x; gz=p.widziane.z; if(Math.hypot(gx-p.x,gz-p.z)<2.5) p.widziane = null; }
@@ -499,6 +605,7 @@ function bot(p, dt){
     const kx=(c.x-p.x)/(dc||1), kz=(c.z-p.z)/(dc||1), wprz = dc>b.dystans ? .6 : (dc<b.dystans*.55 ? -.7 : 0);
     if(walka){ mx = -kz*p.bok + kx*wprz; mz = kx*p.bok + kz*wprz; } else { mx += -kz*p.bok*2; mz += kx*p.bok*2; }
   }
+  if(stoj){ mx = 0; mz = 0; }
   const ml = Math.hypot(mx,mz), szyb = ml>.01 ? 5.3 : 0;
   ruch(p, ml>.01?mx/ml*szyb:0, ml>.01?mz/ml*szyb:0, dt);
   p.krok += szyb*dt*2.2;
@@ -569,7 +676,7 @@ function ruchGracza(dt){
   p.pochyl = Math.max(-1.45, Math.min(1.45, p.pochyl));
   const f = (klaw.KeyW?1:0)-(klaw.KeyS?1:0), s = (klaw.KeyD?1:0)-(klaw.KeyA?1:0), l = Math.hypot(f,s);
   const sprint = (klaw.ShiftLeft||klaw.ShiftRight) && f>0 && !celuje;
-  const szyb = l ? (sprint ? 8.6 : 6.2)*(celuje?.55:1) : 0;
+  const szyb = l && !(ust.tryb===3 && R.faza==='zakupy') ? (sprint ? 8.6 : 6.2)*(celuje?.55:1) : 0;       // w czasie zakupów stoisz w miejscu
   const sn = Math.sin(p.kat), cs = Math.cos(p.kat);
   ruch(p, l ? (-sn*f + cs*s)/l*szyb : 0, l ? (-cs*f - sn*s)/l*szyb : 0, dt);
   if(klaw.Space && p.ziemia){ p.vy = 7.2; p.ziemia = false; }
@@ -578,7 +685,7 @@ function ruchGracza(dt){
   // aktualny rozrzut: broń + ruch + skok + seria; celowanie przez przyrządy mocno go zmniejsza
   rozrzutTeraz = (b.rozrzut + (szyb>7 ? .03 : (szyb ? .009 : 0)) + (p.ziemia ? 0 : .045) + p.rozkwit + (b.luneta && !celuje ? .07 : 0)) * (celuje ? .4 : 1);
   if(p.przeladT>0){ p.przeladT -= dt; if(p.przeladT<=0){ const sl = slot(), ile = Math.min(b.mag-p.mag, sl.zapas); p.mag += ile; if(sl.zapas<900) sl.zapas -= ile; } }
-  const chce = mysz || klaw.KeyF;
+  const chce = (mysz || klaw.KeyF) && !(ust.tryb===3 && R.faza==='zakupy');
   if(chce && p.strzalT<=0 && p.przeladT<=0){
     if(p.mag>0){
       strzal(p, p.x,p.y+1.6,p.z, p.kat, p.pochyl, rozrzutTeraz-b.rozrzut);
@@ -598,13 +705,13 @@ function koniecMeczu(){
   if(stan!=='gra') return; stan = 'koniec';
   try{ document.exitPointerLock(); }catch(e){}
   let tytul;
-  if(ust.tryb===0){ const w = wynik[0]===wynik[1] ? -1 : (wynik[0]>wynik[1] ? 0 : 1); tytul = w<0 ? 'REMIS' : (w===0 ? 'WYGRANA!' : 'PRZEGRANA'); }
+  if(druzynowy()){ const W = ust.tryb===3 ? R.wyn : wynik, w = W[0]===W[1] ? -1 : (W[0]>W[1] ? 0 : 1); tytul = w<0 ? 'REMIS' : (w===0 ? 'WYGRANA!' : 'PRZEGRANA'); }
   else{ const z = zwyciezca || postacie.slice().sort((a,b)=>(b.poziom-a.poziom)||(b.zab-a.zab))[0]; tytul = z.gracz ? 'WYGRANA!' : 'WYGRAŁ '+z.imie.toUpperCase(); }
   $('k-tytul').textContent = tytul;
   $('k-tabela').innerHTML = tabelaHtml(); $('koniec').hidden = false; $('jeszcze').focus();
 }
 function tabelaHtml(){
-  if(ust.tryb===0){
+  if(druzynowy()){ const wynik = ust.tryb===3 ? R.wyn : [0,0].map((_,d)=>postacie.filter(p=>p.druzyna===d).reduce((a,p)=>a+p.zab,0));
     const w = d => postacie.filter(p=>p.druzyna===d).sort((a,b)=>b.zab-a.zab).map(p=>`<tr class="${p.gracz?'ty':''}"><td class="${d?'c':'n'}">${p.imie}</td><td>${p.zab}</td><td>${p.zgony}</td></tr>`).join('');
     return `<table><tr><th>NIEBIESCY ${wynik[0]}</th><th>TRAF.</th><th>ZGONY</th></tr>${w(0)}<tr><th>CZERWONI ${wynik[1]}</th><th></th><th></th></tr>${w(1)}</table>`;
   }
@@ -620,7 +727,8 @@ function nowyMecz(){
   const im = IMIONA.slice().sort(()=>Math.random()-.5);
   if(druzynowy()){ for(let i=0;i<4;i++) nowaPostac(0, im[i], false); for(let i=4;i<9;i++) nowaPostac(1, im[i], false); }
   else for(let i=0;i<9;i++) nowaPostac(1, im[i], false, KOLORY_SOLO[i]);
-  for(const p of postacie) odrodzenie(p);
+  if(ust.tryb===3){ Object.assign(R, {nr:0, wyn:[0,0], atak:0, kasa:800, bron:0, pancerz:false}); czas = 99999; nowaRunda(); }
+  else for(const p of postacie) odrodzenie(p);
   $('menu').hidden = true; $('koniec').hidden = true; $('pauza').hidden = true; stan = 'gra';
   zablokujMysz();
 }
@@ -628,7 +736,10 @@ const mapaC = $('mapa'), mg = mapaC.getContext('2d'); mapaC.width = mapaC.height
 function hud(){
   const p = gracz, b = BRONIE[p.bron], sl = slot();
   const s = Math.max(0, Math.ceil(czas)), zegar = Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-  if(ust.tryb===0) $('wynik').innerHTML = `<span class="n">NIEBIESCY</span><b class="n">${wynik[0]}</b><span id="czas">${zegar}</span><b class="c">${wynik[1]}</b><span class="c">CZERWONI</span>`;
+  if(ust.tryb===3){
+    const t = Math.max(0, Math.ceil(R.lad.stan==='podlozony' ? R.lad.t : R.t)), zg = Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+    $('wynik').innerHTML = `<span class="n">${R.atak===0?'ATAK':'OBRONA'}</span><b class="n">${R.wyn[0]}</b><span id="czas" style="${R.lad.stan==='podlozony'?'color:var(--czerw)':''}">${R.faza==='zakupy'?'ZAKUPY '+t:zg}</span><b class="c">${R.wyn[1]}</b><span class="c">RUNDA ${R.nr}</span>`;
+  }else if(ust.tryb===0) $('wynik').innerHTML = `<span class="n">NIEBIESCY</span><b class="n">${wynik[0]}</b><span id="czas">${zegar}</span><b class="c">${wynik[1]}</b><span class="c">CZERWONI</span>`;
   else{ const lid = postacie.slice().sort((a,b)=>(ust.tryb===2 ? b.poziom-a.poziom : 0)||(b.zab-a.zab))[0];
     $('wynik').innerHTML = ust.tryb===2
       ? `<span class="n">POZIOM</span><b class="n">${p.poziom+1}/${DRABINA.length}</b><span id="czas">${zegar}</span><span class="c">LIDER ${lid.imie.toUpperCase()}</span><b class="c">${lid.poziom+1}</b>`
@@ -638,8 +749,21 @@ function hud(){
   $('b-amun').textContent = p.mag; $('b-zapas').textContent = sl.zapas>900 ? '/ ∞' : '/ '+sl.zapas;
   $('bronie').innerHTML = p.sloty.map((q,i)=>`<span class="${i===p.slot?'akt':''}" style="${q?'border-bottom-color:#'+RZ[q.rz].kolor.toString(16).padStart(6,'0'):''}">${i+1} ${q?BRONIE[q.b].skrot:'—'}</span>`).join('');
   $('zabojstwa').innerHTML = wpisy.map(w=>`<div>${w.html}</div>`).join('');
-  $('info').hidden = !p.martwy; if(p.martwy) $('info').textContent = 'TRAFIONY! Powrót za '+Math.ceil(p.odrodz);
-  $('podp').hidden = !(awansT>0); if(awansT>0){ awansT -= .08; $('podp').innerHTML = '<b>'+awansTxt+'</b>'; }
+  if(ust.tryb===3){
+    const kupuje = (R.faza==='zakupy' || R.kupOtw) && !p.martwy && R.faza!=='koniec';
+    $('info').hidden = !(R.tekst || p.martwy); $('info').textContent = R.tekst || 'ZGINĄŁEŚ. Czekasz do końca rundy.';
+    $('kup').hidden = !kupuje;
+    if(kupuje) $('kup').innerHTML = `<b>KUP BROŃ · MASZ $${R.kasa}</b>${R.faza==='walka'?'<span>B — zamknij</span>':''}` + KUPNO.map((k,i)=>`<span class="${R.kasa<k.cena?'brak':''}${(k.b && R.bron===k.b) || (k.pancerz && R.pancerz)?' ma':''}">${i+1} · ${k.nazwa} · $${k.cena}</span>`).join('');
+    $('hp').textContent = Math.max(0, Math.round(p.hp)) + ' · $' + R.kasa;
+    const L = R.lad, wStr = STREFY.some(st=>Math.abs(p.x-st.x)<4 && Math.abs(p.z-st.z)<4);
+    let pod = '';
+    if(R.plant>0) pod = 'PODKŁADANIE '+Math.round(R.plant/3*100)+'%'; else if(R.def>0) pod = 'ROZBRAJANIE '+Math.round(R.def/5*100)+'%';
+    else if(R.faza==='walka' && !p.martwy){ if(L.stan==='niesiony' && L.kto===p) pod = wStr ? '<b>E</b> (trzymaj) — podłóż ładunek' : 'Zanieś ładunek do strefy A albo B';
+      else if(L.stan==='podlozony' && p.druzyna!==R.atak) pod = Math.hypot(p.x-L.x,p.z-L.z)<2.2 ? '<b>E</b> (trzymaj) — rozbrój ładunek' : 'Ładunek podłożony — znajdź go i rozbrój'; }
+    awansT = pod ? 1 : 0; awansTxt = pod;
+  }else{ $('kup').hidden = true;
+  $('info').hidden = !p.martwy; if(p.martwy) $('info').textContent = 'TRAFIONY! Powrót za '+Math.ceil(p.odrodz); }
+  $('podp').hidden = !(awansT>0); if(awansT>0){ awansT -= .08; $('podp').innerHTML = ust.tryb===3 ? awansTxt : '<b>'+awansTxt+'</b>'; }
   // celownik: rozstaw kresek pokazuje prawdziwy rozrzut pocisków na ekranie
   const c = $('celownik'), pxR = Math.tan(rozrzutTeraz*1.6) * window.innerHeight / (2*Math.tan(kamera.fov*Math.PI/360));
   c.hidden = lunetaOn || p.martwy; c.style.setProperty('--r', Math.max(3, Math.round(pxR))+'px');
@@ -648,6 +772,8 @@ function hud(){
   $('krew').style.opacity = krew;
   $('tabela').hidden = !klaw.Tab; if(klaw.Tab) $('tabela').innerHTML = tabelaHtml();
   mg.drawImage(mapaTlo,0,0);
+  if(ust.tryb===3){ mg.fillStyle = 'rgba(255,90,60,.55)'; for(const st of STREFY) mg.fillRect(Math.floor((st.x+POL)/CS*2)-4, Math.floor((st.z+POL)/CS*2)-4, 8, 8);
+    if(ladM.visible){ mg.fillStyle = '#fff'; mg.fillRect(Math.floor((R.lad.x+POL)/CS*2)-1, Math.floor((R.lad.z+POL)/CS*2)-1, 3, 3); } }
   for(const q of lezace){ if(q.t>0) continue; mg.fillStyle = '#'+RZ[q.rz].kolor.toString(16).padStart(6,'0'); mg.fillRect(Math.floor((q.x+POL)/CS*2), Math.floor((q.z+POL)/CS*2), 2, 2); }
   for(const o of postacie){ if(o.martwy) continue; const w = !o.gracz && wrog(o,gracz); if(w && o.widoczny<=0) continue;
     mg.fillStyle = o.gracz ? '#ffd23f' : (w ? '#ff4d4d' : '#3d8bff'); mg.fillRect(Math.floor((o.x+POL)/CS*2)-1, Math.floor((o.z+POL)/CS*2)-1, 3, 3); }
@@ -657,11 +783,11 @@ function klatka(t){
   requestAnimationFrame(klatka);
   const dt = Math.min(.05, (t-ostatni)/1000 || 0); ostatni = t;
   if(stan==='gra'){
-    czas -= dt; if(czas<=0) koniecMeczu();
+    if(ust.tryb===3) rundaTick(dt); else { czas -= dt; if(czas<=0) koniecMeczu(); }
     ruchGracza(dt);
     for(const p of postacie){
       if(p.martwy){ p.odrodz -= dt; if(p.odrodz<=0) odrodzenie(p); continue; }
-      if(!p.gracz) bot(p, dt);
+      if(!p.gracz && !(ust.tryb===3 && R.faza!=='walka')) bot(p, dt);
       for(const a of apteczki) if(a.t<=0 && p.hp<100 && Math.hypot(a.x-p.x,a.z-p.z)<1.1 && p.y<1){ p.hp = Math.min(100, p.hp+50); a.t = 15; if(p.gracz) dzwiek('klik'); }
       if(p.gracz) for(const a of amunicje) if(a.t<=0 && Math.hypot(a.x-p.x,a.z-p.z)<1.1 && p.y<1){ for(const q of p.sloty) if(q) q.zapas = BRONIE[q.b].zapas; a.t = 15; dzwiek('klik'); }
       if(!p.gracz && p.bron===0) for(const l of lezace) if(l.t<=0 && Math.hypot(l.x-p.x,l.z-p.z)<1.2){ p.bron = l.b; p.rz = l.rz; p.mag = BRONIE[l.b].mag; p.przeladT = 0; if(l.staly) l.t = 22; else { scene.remove(l.m); lezace.splice(lezace.indexOf(l),1); } break; }
@@ -728,7 +854,9 @@ window.addEventListener('keydown', e=>{
     if(['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
     klaw[e.code] = true;
     if(e.repeat || !gracz || gracz.martwy) return;
-    for(let i=0;i<5;i++) if(e.code==='Digit'+(i+1)) ustawSlot(i);
+    if(e.code==='KeyB' && ust.tryb===3) R.kupOtw = !R.kupOtw;
+    if(ust.tryb===3 && (R.faza==='zakupy' || R.kupOtw)){ for(let i=0;i<6;i++) if(e.code==='Digit'+(i+1)) kup(i); }
+    else for(let i=0;i<5;i++) if(e.code==='Digit'+(i+1)) ustawSlot(i);
     if(e.code==='KeyR') przeladuj();
     if(e.code==='KeyQ') cel = !cel;
     if(e.code==='Escape' && bezBlokady){ stan = 'pauza'; $('pauza').hidden = false; }
@@ -749,10 +877,10 @@ function menu(){
   przyciski($('w-tryb'), TRYBY.map(m=>m.nazwa), ()=>ust.tryb, i=>{ ust.tryb = i; });
   $('opis-trybu').textContent = TRYBY[ust.tryb].opis;
 }
-function doMenu(){ for(const p of postacie) if(p.m) scene.remove(p.m); postacie.length = 0; gracz = null; stan = 'menu'; $('koniec').hidden = true; $('menu').hidden = false; }
+function doMenu(){ $('kup').hidden = true; ladM.visible = false; for(const p of postacie) if(p.m) scene.remove(p.m); postacie.length = 0; gracz = null; stan = 'menu'; $('koniec').hidden = true; $('menu').hidden = false; }
 $('start').addEventListener('click', nowyMecz); $('jeszcze').addEventListener('click', nowyMecz); $('do-menu').addEventListener('click', doMenu);
 generuj(MAPY[0]); menu();
 requestAnimationFrame(klatka);
-window.__gra = {postacie, ust, lezace, stan:()=>stan, wynik:()=>wynik, gracz:()=>gracz, czas:()=>czas, klaw, ustaw:o=>{ if(o.bezBlokady!=null) bezBlokady = o.bezBlokady; }};
+window.__gra = {R, postacie, ust, lezace, stan:()=>stan, wynik:()=>wynik, gracz:()=>gracz, czas:()=>czas, klaw, ustaw:o=>{ if(o.bezBlokady!=null) bezBlokady = o.bezBlokady; }};
 })();
 </script>

@@ -50,6 +50,8 @@ body.gra, body.gra #scena{cursor:none}
 #luneta::before,#luneta::after{content:"";position:absolute;background:#000}
 #luneta::before{left:50%;top:calc(50% - 28vmin);width:2px;height:56vmin;transform:translateX(-1px);clip-path:polygon(0 0,100% 0,100% 47%,0 47%,0 53%,100% 53%,100% 100%,0 100%)}
 #luneta::after{top:50%;left:calc(50% - 28vmin);height:2px;width:56vmin;transform:translateY(-1px);clip-path:polygon(0 0,47% 0,47% 100%,0 100%,0 0,53% 0,100% 0,100% 100%,53% 100%,53% 0)}
+#kup{position:fixed;z-index:3;left:50%;top:46%;transform:translate(-50%,-50%);background:var(--panel);border:3px solid var(--ramka);padding:10px 14px;font-family:var(--font-piks);font-size:10px;line-height:1.9;display:flex;flex-direction:column;pointer-events:none}
+#kup b{color:var(--zolty);font-size:12px} #kup .brak{color:var(--szary);opacity:.6}
 #podp{position:fixed;z-index:3;left:50%;top:62%;transform:translateX(-50%);background:var(--panel);border:3px solid var(--ramka);padding:6px 12px;font-family:var(--font-piks);font-size:10px;pointer-events:none;white-space:nowrap}
 #podp b{color:var(--zolty)}
 #luneta{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle at center,transparent 0 28vmin,#000 28.4vmin)}
@@ -95,6 +97,7 @@ tr.ty td{color:var(--zolty)}
 <div id="luneta" hidden></div>
 <div id="krew"></div>
 <div id="info" hidden></div>
+<div id="kup" hidden></div>
 <div id="tabela" hidden></div>
 
 <div class="zaslona" id="menu">
@@ -110,6 +113,7 @@ tr.ty td{color:var(--zolty)}
       <dt>W A S D</dt><dd>ruch, Shift — sprint, Spacja — skok</dd>
       <dt>MYSZ</dt><dd>lewy przycisk — strzał, prawy (trzymaj) — celowanie przez przyrządy albo lunetę</dd>
       <dt>E</dt><dd>podnieś rzadką broń, która czasem pojawia się na mapie</dd>
+      <dt>B</dt><dd>sklep w trakcie meczu: cyfra kupuje broń za monety i od razu ją dostajesz</dd>
       <dt>1 2 3</dt><dd>wybór broni, kółko myszy też; R — przeładowanie</dd>
       <dt>TAB</dt><dd>tabela wyników; Esc — pauza</dd>
       <dt>BEZ MYSZY</dt><dd>strzałki — celowanie, F — strzał, Q — przyrządy</dd>
@@ -589,6 +593,17 @@ function maluj(){
   const c = SKLEP.find(q=>q.id===zapis.celo && zapis.kupione.includes(q.id));
   if(c) $('celownik').style.setProperty('--cel', c.cel); else $('celownik').style.removeProperty('--cel');
 }
+// sklep w trakcie meczu: B otwiera listę, cyfra kupuje broń za monety i od razu daje ją do ręki
+let kupOtw = false;
+const doKupienia = () => SKLEP.filter(q=>q.bron!=null && !zapis.kupione.includes(q.id)).slice(0,9);
+function kupTeraz(i){
+  const q = doKupienia()[i], p = gracz; if(!q || zapis.monety<q.cena || p.martwy || p.przeladT>0 || ust.tryb===2) return;
+  zapis.monety -= q.cena; zapis.kupione.push(q.id); if(zapis.zalozone.length>=2) zapis.zalozone.shift(); zapis.zalozone.push(q.id); zapisz();
+  p.sloty[p.slot].mag = p.mag;
+  const t = !p.sloty[1] ? 1 : (!p.sloty[2] ? 2 : (p.slot===0 ? 1 : p.slot));
+  p.sloty[t] = {b:q.bron, mag:BRONIE[q.bron].mag, zapas:BRONIE[q.bron].zapas, rz:0};
+  ustawSlot(t, true);
+}
 const slot = () => gracz.sloty[gracz.slot];
 function ustawSlot(i, wymus){
   const p = gracz; if(!p.sloty[i] || (i===p.slot && !wymus) || p.przeladT>0) return;
@@ -667,7 +682,7 @@ function tabelaHtml(){
   return `<table><tr><th>GRACZ</th>${wys?'<th>POZIOM</th>':''}<th>TRAF.</th><th>ZGONY</th></tr>`+lista.map(p=>`<tr class="${p.gracz?'ty':''}"><td>${p.imie}</td>${wys?`<td>${Math.min(p.poziom+1,DRABINA.length)}/${DRABINA.length}</td>`:''}<td>${p.zab}</td><td>${p.zgony}</td></tr>`).join('')+'</table>';
 }
 function nowyMecz(){
-  zarobek = 0; zwyciezca = null; awansT = 0;
+  zarobek = 0; zwyciezca = null; awansT = 0; kupOtw = false;
   for(const p of postacie) if(p.m) scene.remove(p.m);
   postacie.length = 0; wynik = [0,0]; czas = CZAS_MECZU; wpisy.length = 0; krew = 0;
   for(const e of efekty) scene.remove(e.m); efekty.length = 0;
@@ -695,6 +710,8 @@ function hud(){
   $('bronie').innerHTML = p.sloty.map((q,i)=>`<span class="${i===p.slot?'akt':''}" style="${q?'border-bottom-color:#'+RZ[q.rz].kolor.toString(16).padStart(6,'0'):''}">${i+1} ${q?BRONIE[q.b].skrot:'—'}</span>`).join('');
   $('zabojstwa').innerHTML = wpisy.map(w=>`<div>${w.html}</div>`).join('');
   $('info').hidden = !p.martwy; if(p.martwy) $('info').textContent = 'TRAFIONY! Powrót za '+Math.ceil(p.odrodz);
+  $('kup').hidden = !kupOtw || p.martwy || ust.tryb===2;
+  if(!$('kup').hidden){ const L = doKupienia(); $('kup').innerHTML = `<b>SKLEP · MASZ ◉ ${zapis.monety}</b>` + (L.length ? L.map((q,i)=>`<span class="${zapis.monety<q.cena?'brak':''}">${i+1} · ${q.nazwa} · ◉ ${q.cena}</span>`).join('') : '<span>Masz już wszystkie bronie</span>') + '<span>B — zamknij</span>'; }
   $('podp').hidden = !podpowiedz || p.martwy;
   if(awansT>0){ awansT -= .08; $('podp').hidden = false; }
   if(awansT>0) $('podp').innerHTML = '<b>'+awansTxt+'</b>';
@@ -786,7 +803,9 @@ window.addEventListener('keydown', e=>{
     if(['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
     klaw[e.code] = true;
     if(e.repeat || !gracz || gracz.martwy) return;
-    if(e.code==='Digit1') ustawSlot(0); if(e.code==='Digit2') ustawSlot(1); if(e.code==='Digit3') ustawSlot(2);
+    if(e.code==='KeyB' && ust.tryb!==2) kupOtw = !kupOtw;
+    if(kupOtw){ for(let i=0;i<9;i++) if(e.code==='Digit'+(i+1)) kupTeraz(i); }
+    else { if(e.code==='Digit1') ustawSlot(0); if(e.code==='Digit2') ustawSlot(1); if(e.code==='Digit3') ustawSlot(2); }
     if(e.code==='KeyR') przeladuj();
     if(e.code==='KeyE') podnies();
     if(e.code==='KeyQ') cel = !cel;
