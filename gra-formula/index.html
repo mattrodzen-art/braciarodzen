@@ -185,7 +185,7 @@ table.wyniki{width:100%;border-collapse:collapse;font-family:var(--font-hud);fon
 <div class="zaslona" id="ekran-start">
   <div class="karta">
     <h1>Grand Prix <span>Zatoki</span></h1>
-    <p>Sezon na torach ze skoczniami. Wszystkie wozy są elektryczne: limuzyna, kompakt, SUV, Cyberpancerz, ciągnik, latający Aeron i Rakietowy Roadster. Shift (gracz 2: lewy Shift, gracz 3: U) odpala dopalacz Roadstera do 1000 km/h albo unosi Aerona nad tor. Kwadracik przy pozycji i monitory przy torze pokazują flagę: zielona — jedź, żółta — zwolnij, czerwona — zatrzymaj się. Za najechanie na rywala, zajechanie drogi i jazdę na czerwonej są kary w boksie. Boks jest po prawej stronie przed linią startu.</p>
+    <p>Sezon na torach ze skoczniami. Wszystkie wozy są elektryczne: roadster, limuzyna, kompakt, SUV, ciągnik, latający Aeron i Rakietowy Cyberpancerz. Shift (gracz 2: lewy Shift, gracz 3: U) odpala rakietę Cyberpancerza do 1000 km/h albo unosi Aerona nad tor. Kwadracik przy pozycji i monitory przy torze pokazują flagę: zielona — jedź, żółta — zwolnij, czerwona — zatrzymaj się. Za najechanie na rywala, zajechanie drogi i jazdę na czerwonej są kary w boksie. Boks jest po prawej stronie przed linią startu.</p>
     <div class="rzad">
       <div><h2>Gracze</h2><div class="wybor" id="w-gracze"></div></div>
       <div><h2>Okrążenia</h2><div class="wybor" id="w-okr"></div></div>
@@ -270,12 +270,12 @@ const MOTYWY = {
 };
 // rodzaje pojazdów: wymiary do zderzeń i mnożniki fizyki
 const TYPY = {
-  auto:   {nazwa:'Rakietowy Roadster', dl:4.95, sz:2.1,  moc:1.4,  grip:1.2,  ham:1.25,opor:.8,  wytrz:.9,  drift:.8,  skok:1,   ai:1.03, wys:1.25, kam:[-.3,1.14,-.34], elektryczny:true, dopalacz:true},
+  auto:   {nazwa:'Roadster', dl:4.95, sz:2.1,  moc:1.4,  grip:1.2,  ham:1.25,opor:.8,  wytrz:.9,  drift:.8,  skok:1,   ai:1.03, wys:1.25, kam:[-.3,1.14,-.34], elektryczny:true},
   sedan:  {nazwa:'Limuzyna S',         dl:4.95, sz:1.95, moc:1.25, grip:1.15, ham:1.15,opor:.9,  wytrz:1,   drift:.8,  skok:1,   ai:1.02, wys:1.25, kam:[.5,1.1,-.35],   elektryczny:true},
   kompakt:{nazwa:'Kompakt 3',          dl:4.3,  sz:1.85, moc:1.1,  grip:1.25, ham:1.2, opor:.95, wytrz:.9,  drift:.9,  skok:1.05,ai:1,    wys:1.3,  kam:[.5,1.15,-.33],  zwrot:1.15, elektryczny:true},
   suv:    {nazwa:'SUV X',              dl:5.0,  sz:2.05, moc:1.15, grip:1.05, ham:1.05,opor:1.05,wytrz:1.3, drift:.7,  skok:1,   ai:1,    wys:1.65, kam:[.85,1.45,-.38], elektryczny:true},
   // elektryczny kanciasty wóz: bardzo szybki i najzwrotniejszy w grze, ale blacha gnie się najłatwiej
-  cyber:  {nazwa:'Cyberpancerz',       dl:5.4,  sz:2.15, moc:1.7,  grip:1.5,  ham:1.4, opor:.78, wytrz:.4,  drift:.5,  skok:1,   ai:1.05, wys:1.3,  kam:[.75,1.42,-.4],  zwrot:1.35, elektryczny:true},
+  cyber:  {nazwa:'Rakietowy Cyberpancerz', dl:5.4,  sz:2.15, moc:1.7,  grip:1.5,  ham:1.4, opor:.78, wytrz:.4,  drift:.5,  skok:1,   ai:1.05, wys:1.3,  kam:[.75,1.42,-.4],  zwrot:1.35, elektryczny:true, dopalacz:true},
   ciagnik:{nazwa:'Ciągnik Mega',       dl:6.8,  sz:2.5,  moc:1.05, grip:.95,  ham:.9,  opor:1.2, wytrz:2.2, drift:.5,  skok:.8,  ai:.97,  wys:2.9,  kam:[2.7,2.6,-.5],   elektryczny:true},
   lot:    {nazwa:'Latający Aeron',     dl:4.6,  sz:1.9,  moc:1.3,  grip:1.2,  ham:1.2, opor:.85, wytrz:.7,  drift:.6,  skok:1.1, ai:1.02, wys:1.2,  kam:[.5,1.05,-.33],  elektryczny:true, lata:true}
 };
@@ -846,9 +846,9 @@ function zbudujPojazd(zesp, W, typ){
       b.cien.scale.set(1.25,1.5,1);
     }
   }
-  if(TYPY[typ].dopalacz){                    // płomień z rakiet roadstera, widać go tylko przy włączonym dopalaczu
+  if(TYPY[typ].dopalacz){                    // płomień z rakiety cyberpancerza, widać go tylko przy włączonym dopalaczu
     b.plomien = new THREE.Mesh(new THREE.ConeGeometry(.42,1,10).rotateZ(Math.PI/2), new THREE.MeshBasicMaterial({color:0xffa22a, transparent:true, opacity:.85}));
-    b.plomien.position.set(-3.1,.55,0); b.plomien.visible = false; b.grupa.add(b.plomien); }
+    b.plomien.position.set(-TYPY[typ].dl/2-.5,.62,0); b.plomien.visible = false; b.grupa.add(b.plomien); }
   b.typ = TYPY[typ]; b.typN = typ;
   return b;
 }
@@ -1698,9 +1698,9 @@ function ruchGracza(a, dt){
     if(w>5 && w<45 && Math.abs(b)<2.6){ cien = .62; break; } }
   const moc = a.bezTylu ? .72 : 1;
   if(gaz) vf += Math.min(8.5*przOpon*T.grip, 330*moc*T.moc/Math.max(vf,1))*dt;
-  // dopalacz roadstera: Shift odpala rakiety, do 1000 km/h w dwie sekundy, potem ładuje się 8 sekund
+  // dopalacz cyberpancerza: Shift odpala rakiety, do 1000 km/h w dwie sekundy, potem ładuje się 8 sekund
   if(T.dopalacz){ if(h.dop===undefined) h.dop = 1;
-    if(jedzie && h.klaw.moc && h.dop>0 && !a.dnf && !a.lot){ if(!h.dopT){ komunikat(h,'DOPALACZ!',false,1.5); dzwiekHuk(.4); } h.dopT = .15; h.dop = Math.max(0, h.dop-dt/2); vf = Math.min(278, vf+150*dt);
+    if(jedzie && h.klaw.moc && h.dop>0 && !a.dnf && !a.lot){ if(!h.dopT){ komunikat(h,'DOPALACZ!',false,1.5); dzwiekHuk(.4); } h.dopT = .15; h.dop = Math.max(0, h.dop-dt/2); vf = Math.min(278, vf+205*dt);
       if(Math.random()<dt*30) dym(a.x-fx*3.5, a.z-fz*3.5, 0xffa030); }
     else { if(!h.klaw.moc) h.dop = Math.min(1, h.dop+dt/8); h.dopT = Math.max(0, (h.dopT||0)-dt); } }
   // latający wóz: trzymany Shift unosi go nad tor i nad inne auta
