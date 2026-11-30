@@ -69,6 +69,10 @@ tr.ty td{color:var(--zolty)}
 .opcja:hover,.przycisk:hover{filter:brightness(1.25)}
 .opcja:focus-visible,.przycisk:focus-visible{outline:3px solid var(--ramka);outline-offset:2px}
 .przycisk{background:var(--czerw);border-color:var(--ramka);color:#fff;font-size:16px;padding:14px 18px;box-shadow:5px 5px 0 #000}
+#sklep{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 14px}
+.towar{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.towar .opcja{font-size:9px;padding:7px 9px;white-space:nowrap}
+.opcja:disabled{opacity:.45;cursor:default}
 .klawisze{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
 .klawisze dt{font-family:var(--font-piks);font-size:10px;color:var(--zolty);align-self:center}
 .klawisze dd{margin:0}
@@ -78,7 +82,7 @@ tr.ty td{color:var(--zolty)}
 <canvas id="scena"></canvas>
 <canvas id="mapa" width="72" height="72"></canvas>
 <div class="hud" id="wynik"><span class="n">NIEBIESCY</span><b id="w-n">0</b><span id="czas">5:00</span><b id="w-c">0</b><span class="c">CZERWONI</span></div>
-<div class="hud" id="zycie">ŻYCIE <span id="hp">100</span><div class="pasek"><i id="hp-pasek"></i></div></div>
+<div class="hud" id="zycie">ŻYCIE <span id="hp">100</span> · <span style="color:var(--zolty)">◉ <span id="mon">0</span></span><div class="pasek"><i id="hp-pasek"></i></div></div>
 <div class="hud" id="bron"><div id="b-nazwa">KARABIN</div><b id="b-amun">30</b> <small id="b-zapas">/ 120</small><div id="bronie"></div></div>
 <div class="hud" id="zabojstwa"></div>
 <div id="celownik"><i></i><i></i><i></i><i></i><b></b></div>
@@ -91,9 +95,10 @@ tr.ty td{color:var(--zolty)}
 <div class="zaslona" id="menu">
   <div class="karta">
     <h1>PIKSEL ARENA</h1>
-    <p>Drużynowa strzelanka z kloców, 5 na 5. Każdy zaczyna z pistoletem, a lepszą broń trzeba znaleźć na mapie: szara jest zwykła, niebieska rzadka, złota legendarna. Wygrywa drużyna, która pierwsza zdobędzie 25 trafień albo prowadzi po 5 minutach.</p>
+    <p>Drużynowa strzelanka z kloców, 5 na 5. Każdy zaczyna z pistoletem, a lepszą broń znajdujesz na mapie (szara zwykła, niebieska rzadka, złota legendarna) albo kupujesz w sklepie za monety. Monety dostajesz za trafienia (10, w głowę 15) i za mecz (wygrana 60). Wygrywa drużyna, która pierwsza zdobędzie 25 trafień albo prowadzi po 5 minutach.</p>
     <div><h2>POZIOM BOTÓW</h2><div class="wybor" id="w-poziom"></div></div>
     <div><h2>MAPA</h2><div class="wybor" id="w-mapa"></div></div>
+    <div><h2>SKLEP — MASZ <span id="s-monety" style="color:var(--zolty)">0</span> MONET</h2><div id="sklep"></div></div>
     <dl class="klawisze">
       <dt>W A S D</dt><dd>ruch, Shift — sprint, Spacja — skok</dd>
       <dt>MYSZ</dt><dd>lewy przycisk — strzał, prawy (trzymaj) — celowanie przez przyrządy albo lunetę</dd>
@@ -106,7 +111,7 @@ tr.ty td{color:var(--zolty)}
   </div>
 </div>
 <div class="zaslona" id="pauza" hidden><div class="karta"><h1>PAUZA</h1><p>Kliknij, żeby wrócić do gry.</p><button class="przycisk" id="wroc">WRACAM</button></div></div>
-<div class="zaslona" id="koniec" hidden><div class="karta"><h1 id="k-tytul">KONIEC</h1><div id="k-tabela"></div><div class="wybor"><button class="przycisk" id="jeszcze">JESZCZE RAZ</button><button class="opcja" id="do-menu">MENU</button></div></div></div>
+<div class="zaslona" id="koniec" hidden><div class="karta"><h1 id="k-tytul">KONIEC</h1><p id="k-monety"></p><div id="k-tabela"></div><div class="wybor"><button class="przycisk" id="jeszcze">JESZCZE RAZ</button><button class="opcja" id="do-menu">MENU</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -136,6 +141,20 @@ const BRONIE = [
 const RZ = [{nazwa:'zwykła', kolor:0xb8bec9, mnoz:1}, {nazwa:'rzadka', kolor:0x3d8bff, mnoz:1.15}, {nazwa:'legendarna', kolor:0xffb52e, mnoz:1.32}];
 const IMIONA = ['Zenek','Ryba','Kluska','Burak','Żaba','Pączek','Grom','Śruba','Kefir','Bąbel','Wiór'];
 const ust = {poziom:1, mapa:0};
+const SKLEP = [
+  {id:'pm',   nazwa:'Pistolet maszynowy', cena:150, bron:4},
+  {id:'strz', nazwa:'Strzelba',           cena:220, bron:2},
+  {id:'kar',  nazwa:'Karabin',            cena:320, bron:1},
+  {id:'snaj', nazwa:'Snajperka',          cena:480, bron:3},
+  {id:'kam',  nazwa:'Kamizelka (+25 życia)', cena:250, pancerz:25},
+  {id:'panc', nazwa:'Pancerz (+50 życia)',   cena:600, pancerz:50, wymaga:'kam'}
+];
+const zapis = {monety:0, kupione:[], zalozone:[]};
+try{ const z = JSON.parse(localStorage.getItem('piksel-arena') || 'null'); if(z && typeof z.monety==='number'){ zapis.monety = z.monety; zapis.kupione = z.kupione||[]; zapis.zalozone = z.zalozone||[]; } }catch(e){}
+function zapisz(){ try{ localStorage.setItem('piksel-arena', JSON.stringify(zapis)); }catch(e){} }
+const maxHp = p => p.gracz ? 100 + (zapis.kupione.includes('panc') ? 50 : (zapis.kupione.includes('kam') ? 25 : 0)) : 100;
+let zarobek = 0;
+function monety(ile){ zapis.monety += ile; zarobek += ile; zapisz(); }
 
 /* ---------- renderer: niska rozdzielczość = grube piksele ---------- */
 const canvas = $('scena');
@@ -279,10 +298,14 @@ function odrodzenie(p){
   const baza = p.druzyna===0 ? -1 : 1;
   for(let i=0;i<40;i++){ const x = baza*(POL-3-Math.random()*10), z = baza*(POL-3-Math.random()*10);
     if(hW(x,z)===0 && postacie.every(o=>o===p || o.martwy || Math.hypot(o.x-x,o.z-z)>1.2)){ p.x=x; p.z=z; break; } }
-  p.y = 0; p.vy = 0; p.hp = 100; p.martwy = false; p.kat = Math.atan2(p.x, p.z); p.pochyl = 0; p.cel = null; p.sciezka = []; p.widziane = null;
+  p.y = 0; p.vy = 0; p.hp = maxHp(p); p.martwy = false; p.kat = Math.atan2(p.x, p.z); p.pochyl = 0; p.cel = null; p.sciezka = []; p.widziane = null;
   p.bron = 0; p.rz = 0; p.mag = BRONIE[0].mag; p.przeladT = 0; p.rozkwit = 0;        // każdy wraca z samym pistoletem
   if(p.m) p.m.visible = true;
-  if(p.gracz){ p.sloty = [{b:0, mag:BRONIE[0].mag, zapas:999, rz:0}, null, null]; p.slot = 0; cel = false; odbicie = 0; }
+  if(p.gracz){                                    // pistolet zawsze, do tego najwyżej dwie bronie kupione w sklepie i założone
+    const start = zapis.zalozone.map(id=>SKLEP.find(q=>q.id===id)).filter(q=>q && q.bron!=null && zapis.kupione.includes(q.id)).slice(0,2);
+    p.sloty = [{b:0, mag:BRONIE[0].mag, zapas:999, rz:0}, null, null];
+    start.forEach((q,i)=>{ p.sloty[i+1] = {b:q.bron, mag:BRONIE[q.bron].mag, zapas:BRONIE[q.bron].zapas, rz:0}; });
+    p.slot = 0; cel = false; odbicie = 0; }
 }
 
 /* ---------- ruch i kolizje z klockami ---------- */
@@ -384,7 +407,7 @@ function obrazenia(p, ile, kto, glowa){
     if(p.m) p.m.visible = false;
     if(p.bron!==0){ const l = polozBron(p.x,p.z,p.bron,p.rz||0,false); l.m.position.y = p.y+.75; }      // trafiony upuszcza broń
     wpisy.unshift({t:5, html:`<span class="${kto.druzyna?'c':'n'}">${kto.imie}</span> ${glowa?'◎':'▸'} <span class="${p.druzyna?'c':'n'}">${p.imie}</span>`}); wpisy.length = Math.min(wpisy.length, 5);
-    if(kto.gracz) dzwiek('zab');
+    if(kto.gracz){ dzwiek('zab'); const m = glowa ? 15 : 10; monety(m); wpisy[0].html += ` <span style="color:var(--zolty)">+${m}</span>`; }
     if(wynik[kto.druzyna]>=CEL_PKT) koniecMeczu();
   }
 }
@@ -546,6 +569,8 @@ function koniecMeczu(){
   try{ document.exitPointerLock(); }catch(e){}
   const wygr = wynik[0]===wynik[1] ? -1 : (wynik[0]>wynik[1] ? 0 : 1);
   $('k-tytul').textContent = wygr<0 ? 'REMIS' : (wygr===0 ? 'WYGRANA!' : 'PRZEGRANA');
+  monety(wygr===0 ? 60 : (wygr<0 ? 30 : 20));       // nagroda za mecz: wygrana 60, remis 30, przegrana 20
+  $('k-monety').innerHTML = `Zarobione monety: <b>${zarobek}</b> (za mecz ${wygr===0?60:(wygr<0?30:20)}). Masz teraz <b>${zapis.monety}</b>.`;
   $('k-tabela').innerHTML = tabelaHtml(); $('koniec').hidden = false; $('jeszcze').focus();
 }
 function tabelaHtml(){
@@ -554,6 +579,7 @@ function tabelaHtml(){
 }
 function nowyMecz(){
   for(const p of postacie) if(p.m) scene.remove(p.m);
+  zarobek = 0;
   postacie.length = 0; wynik = [0,0]; czas = CZAS_MECZU; wpisy.length = 0; krew = 0;
   for(const e of efekty) scene.remove(e.m); efekty.length = 0;
   generuj(MAPY[ust.mapa]);
@@ -570,7 +596,7 @@ function hud(){
   const p = gracz, b = BRONIE[p.bron], sl = slot();
   $('w-n').textContent = wynik[0]; $('w-c').textContent = wynik[1];
   const s = Math.max(0, Math.ceil(czas)); $('czas').textContent = Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-  const hp = Math.max(0, Math.round(p.hp)); $('hp').textContent = hp; $('hp-pasek').style.width = hp+'%'; $('hp-pasek').style.background = hp>50 ? 'var(--ziel)' : (hp>25 ? 'var(--zolty)' : 'var(--czerw)');
+  const hp = Math.max(0, Math.round(p.hp)); $('hp').textContent = hp; $('hp-pasek').style.width = Math.min(100, hp/maxHp(p)*100)+'%'; $('mon').textContent = zapis.monety; $('hp-pasek').style.background = hp>50 ? 'var(--ziel)' : (hp>25 ? 'var(--zolty)' : 'var(--czerw)');
   $('b-nazwa').textContent = p.przeladT>0 ? 'PRZEŁADOWANIE' : b.nazwa; $('b-nazwa').style.color = '#'+RZ[p.rz||0].kolor.toString(16).padStart(6,'0');
   $('b-amun').textContent = p.mag; $('b-zapas').textContent = sl.zapas>900 ? '/ ∞' : '/ '+sl.zapas;
   $('bronie').innerHTML = p.sloty.map((q,i)=>`<span class="${i===p.slot?'akt':''}" style="${q?'border-bottom-color:#'+RZ[q.rz].kolor.toString(16).padStart(6,'0'):''}">${i+1} ${q?BRONIE[q.b].skrot:'—'}</span>`).join('');
@@ -600,7 +626,7 @@ function klatka(t){
     for(const p of postacie){
       if(p.martwy){ p.odrodz -= dt; if(p.odrodz<=0) odrodzenie(p); continue; }
       if(!p.gracz) bot(p, dt);
-      for(const a of apteczki) if(a.t<=0 && p.hp<100 && Math.hypot(a.x-p.x,a.z-p.z)<1.1 && p.y<1){ p.hp = Math.min(100, p.hp+50); a.t = 15; if(p.gracz) dzwiek('klik'); }
+      for(const a of apteczki) if(a.t<=0 && p.hp<maxHp(p) && Math.hypot(a.x-p.x,a.z-p.z)<1.1 && p.y<1){ p.hp = Math.min(maxHp(p), p.hp+50); a.t = 15; if(p.gracz) dzwiek('klik'); }
       if(p.gracz) for(const a of amunicje) if(a.t<=0 && Math.hypot(a.x-p.x,a.z-p.z)<1.1 && p.y<1){ for(const q of p.sloty) if(q) q.zapas = BRONIE[q.b].zapas; a.t = 15; dzwiek('klik'); }
       if(!p.gracz && p.bron===0) for(const l of lezace) if(l.t<=0 && Math.hypot(l.x-p.x,l.z-p.z)<1.2){ p.bron = l.b; p.rz = l.rz; p.mag = BRONIE[l.b].mag; p.przeladT = 0; if(l.staly) l.t = 22; else { scene.remove(l.m); lezace.splice(lezace.indexOf(l),1); } break; }
       if(p.druzyna===1){ p.widoczny -= dt; if(Math.random()<dt*6 && !gracz.martwy && widac(gracz.x,gracz.y+1.6,gracz.z, p.x,p.y+1.2,p.z)) p.widoczny = 1.2; }
@@ -679,11 +705,28 @@ function przyciski(kont, lista, biezacy, klik){
   lista.forEach((opis,i)=>{ const b = document.createElement('button'); b.className = 'opcja'; b.type = 'button'; b.id = kont.id+'-'+i; b.textContent = opis;
     b.setAttribute('aria-pressed', i===biezacy()); b.addEventListener('click', ()=>{ klik(i); menu(); }); kont.appendChild(b); });
 }
+function sklep(){
+  $('s-monety').textContent = zapis.monety;
+  const k = $('sklep'); k.innerHTML = '';
+  SKLEP.forEach(q=>{
+    const ma = zapis.kupione.includes(q.id), zal = zapis.zalozone.includes(q.id), blok = q.wymaga && !zapis.kupione.includes(q.wymaga);
+    const w = document.createElement('div'); w.className = 'towar';
+    const b = document.createElement('button'); b.className = 'opcja'; b.type = 'button'; b.id = 'kup-'+q.id;
+    if(!ma){ b.textContent = blok ? 'NAJPIERW KAMIZELKA' : 'KUP · '+q.cena; b.disabled = blok || zapis.monety<q.cena;
+      b.addEventListener('click', ()=>{ if(zapis.monety<q.cena) return; zapis.monety -= q.cena; zapis.kupione.push(q.id);
+        if(q.bron!=null && zapis.zalozone.length<2) zapis.zalozone.push(q.id); zapisz(); sklep(); }); }
+    else if(q.bron!=null){ b.textContent = zal ? 'ZAŁOŻONA' : 'ZAŁÓŻ'; b.setAttribute('aria-pressed', zal);
+      b.addEventListener('click', ()=>{ if(zal) zapis.zalozone = zapis.zalozone.filter(x=>x!==q.id); else { if(zapis.zalozone.length>=2) zapis.zalozone.shift(); zapis.zalozone.push(q.id); } zapisz(); sklep(); }); }
+    else { b.textContent = 'KUPIONE'; b.disabled = true; }
+    w.innerHTML = `<span>${q.nazwa}</span>`; w.appendChild(b); k.appendChild(w);
+  });
+}
 function menu(){
+  sklep();
   przyciski($('w-poziom'), POZIOMY.map(p=>p.nazwa), ()=>ust.poziom, i=>{ ust.poziom = i; });
   przyciski($('w-mapa'), MAPY.map(m=>m.nazwa), ()=>ust.mapa, i=>{ ust.mapa = i; generuj(MAPY[i]); });
 }
-function doMenu(){ for(const p of postacie) if(p.m) scene.remove(p.m); postacie.length = 0; gracz = null; stan = 'menu'; $('koniec').hidden = true; $('menu').hidden = false; }
+function doMenu(){ sklep(); for(const p of postacie) if(p.m) scene.remove(p.m); postacie.length = 0; gracz = null; stan = 'menu'; $('koniec').hidden = true; $('menu').hidden = false; }
 $('start').addEventListener('click', nowyMecz); $('jeszcze').addEventListener('click', nowyMecz); $('do-menu').addEventListener('click', doMenu);
 generuj(MAPY[0]); menu();
 requestAnimationFrame(klatka);
