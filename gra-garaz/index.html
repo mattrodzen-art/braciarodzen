@@ -19,6 +19,7 @@
 }
 html,body{height:100%}
 body{background:var(--tlo);color:var(--tekst);font-family:var(--font-tekst);font-size:22px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+body.gra, body.gra #scena{cursor:none}
 #scena{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .hud{position:fixed;z-index:2;pointer-events:none;font-family:var(--font-piks);font-size:12px;line-height:1.5;text-shadow:2px 2px 0 #000}
 #wynik{top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:var(--panel);border:3px solid var(--ramka);padding:8px 14px}
@@ -560,6 +561,11 @@ function ruchGracza(dt){
   if(klaw.ArrowLeft) p.kat += obr; if(klaw.ArrowRight) p.kat -= obr; if(klaw.ArrowUp) p.pochyl += obr*.7; if(klaw.ArrowDown) p.pochyl -= obr*.7;
   // powrót celownika po odrzucie
   const wraca = Math.min(odbicie, dt*(.25+odbicie*5)); odbicie -= wraca; p.pochyl -= wraca;
+  if(!blokada && myszX>=0){                        // bez blokady kursora: przy krawędzi ekranu widok obraca się dalej
+    const w = window.innerWidth, h = window.innerHeight, m = .12;
+    const fx = myszX<w*m ? 1-myszX/(w*m) : (myszX>w*(1-m) ? -(myszX-w*(1-m))/(w*m) : 0), fy = myszY<h*m ? 1-myszY/(h*m) : (myszY>h*(1-m) ? -(myszY-h*(1-m))/(h*m) : 0);
+    p.kat += fx*2.6*dt*(celuje?.4:1); p.pochyl += fy*1.4*dt*(celuje?.4:1);
+  }
   p.pochyl = Math.max(-1.45, Math.min(1.45, p.pochyl));
   const f = (klaw.KeyW?1:0)-(klaw.KeyS?1:0), s = (klaw.KeyD?1:0)-(klaw.KeyA?1:0), l = Math.hypot(f,s);
   const sprint = (klaw.ShiftLeft||klaw.ShiftRight) && f>0 && !celuje;
@@ -683,12 +689,15 @@ function klatka(t){
   }else{                                             // menu: kamera krąży nad mapą
     kamera.position.set(Math.cos(t/9000)*46, 26, Math.sin(t/9000)*46); kamera.lookAt(0,2,0);
   }
+  document.body.classList.toggle('gra', stan==='gra');
   renderer.render(scene, kamera);
 }
 
 /* ---------- sterowanie ---------- */
+let myszX = -1, myszY = -1;
 function zablokujMysz(){
   if(bezBlokady) return;
+  setTimeout(()=>{ if(!blokada) bezBlokady = true; }, 700);      // przeglądarka nie oddała kursora: gramy bez blokady
   try{ const o = canvas.requestPointerLock(); if(o && o.catch) o.catch(()=>{ bezBlokady = true; }); }catch(e){ bezBlokady = true; }
 }
 document.addEventListener('pointerlockchange', ()=>{
@@ -699,14 +708,14 @@ document.addEventListener('pointerlockerror', ()=>{ bezBlokady = true; });
 function wznow(){ if(stan!=='pauza') return; $('pauza').hidden = true; stan = 'gra'; zablokujMysz(); }
 $('wroc').addEventListener('click', wznow); $('pauza').addEventListener('click', wznow);
 document.addEventListener('mousemove', e=>{
-  if(stan!=='gra' || !gracz || gracz.martwy || (!blokada && !bezBlokady)) return;
-  if(bezBlokady && !(e.buttons&1) && !(e.buttons&2)) return;                  // bez blokady: celowanie z wciśniętym przyciskiem
+  myszX = e.clientX; myszY = e.clientY;
+  if(stan!=='gra' || !gracz || gracz.martwy) return;                           // celowanie samym ruchem myszy, także gdy przeglądarka nie odda kursora
   const cz = .0023*(kamera.fov/74);
   gracz.kat -= e.movementX*cz; gracz.pochyl = Math.max(-1.45, Math.min(1.45, gracz.pochyl - e.movementY*cz));
 });
 canvas.addEventListener('mousedown', e=>{
   if(stan!=='gra') return;
-  if(!blokada && !bezBlokady){ zablokujMysz(); return; }
+  if(!blokada && !bezBlokady) zablokujMysz();
   if(e.button===0) mysz = true;
   if(e.button===2) cel = true;                      // prawy przycisk: celowanie przez przyrządy (snajperka: luneta)
 });
