@@ -1,0 +1,333 @@
+<title>Biały Korkociąg</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--tlo:#0e1a2b;--panel:rgba(12,24,42,.86);--linia:rgba(255,255,255,.22);--tekst:#f2f7ff;--szary:#a9bad2;--akcent:#ffd23f;--nieb:#3aa0ff;--czerw:#ff5a4d;
+  --font-nagl:"Russo One","Arial Black",sans-serif;--font-tekst:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tlo);color:var(--tekst);font-family:var(--font-tekst);font-size:17px;line-height:1.4;overflow:hidden;height:100vh;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#scena{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;pointer-events:none;z-index:2}
+.ramka{background:var(--panel);border:2px solid var(--linia);border-radius:10px;padding:8px 14px}
+#wynik{top:14px;left:16px}
+#wynik b{font-family:var(--font-nagl);font-size:30px;font-weight:400;color:var(--akcent);display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+#wynik span{color:var(--szary);font-size:14px;letter-spacing:.06em}
+#mnoznik{top:14px;right:16px;font-family:var(--font-nagl);font-size:26px;color:var(--nieb)}
+#predkosc{bottom:16px;left:16px;font-family:var(--font-nagl);font-size:26px;font-variant-numeric:tabular-nums}
+#predkosc small{font-family:var(--font-tekst);font-size:14px;color:var(--szary);margin-left:4px}
+#postep{bottom:22px;left:50%;transform:translateX(-50%);width:min(46vw,420px);height:10px;background:rgba(12,24,42,.7);border:2px solid var(--linia);border-radius:8px;overflow:hidden}
+#postep i{display:block;height:100%;width:0;background:var(--akcent)}
+#lot{top:30%;left:50%;transform:translateX(-50%);font-family:var(--font-nagl);font-size:26px;color:#fff;text-shadow:0 2px 0 #0b2038,0 0 14px rgba(11,32,56,.8);text-align:center;white-space:nowrap}
+#trik{top:17%;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;opacity:0}
+#trik b{display:block;font-family:var(--font-nagl);font-weight:400;font-size:clamp(24px,4.4vw,46px);color:var(--akcent);text-shadow:0 3px 0 #0b2038,0 0 18px rgba(11,32,56,.9)}
+#trik span{font-family:var(--font-nagl);font-size:22px;color:#fff;text-shadow:0 2px 0 #0b2038}
+#trik.zly b{color:var(--czerw)}
+#trik.pokaz{animation:wjazd 2.1s ease-out forwards}
+@keyframes wjazd{0%{opacity:0;transform:translateX(-50%) scale(.6)}12%{opacity:1;transform:translateX(-50%) scale(1.12)}22%{transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-24px)}}
+.okno{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,rgba(14,26,43,.55),rgba(14,26,43,.9));overflow:auto}
+.karta{background:var(--panel);border:2px solid var(--linia);border-radius:16px;padding:22px 26px;width:min(720px,100%);max-height:100%;overflow:auto}
+h1{font-family:var(--font-nagl);font-weight:400;font-size:clamp(30px,6vw,52px);margin:0 0 4px;letter-spacing:.03em;color:#fff}
+h1 em{font-style:normal;color:var(--akcent)}
+h2{font-family:var(--font-nagl);font-weight:400;font-size:15px;letter-spacing:.1em;color:var(--szary);margin:16px 0 8px}
+p{margin:0 0 8px;color:var(--szary)}
+.wybor{display:flex;flex-wrap:wrap;gap:8px}
+button{font-family:var(--font-nagl);font-size:15px;color:var(--tekst);background:rgba(255,255,255,.07);border:2px solid var(--linia);border-radius:10px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:#fff}
+button.wyb{background:var(--nieb);border-color:#fff;color:#04121f}
+button.glowny{background:var(--akcent);color:#1b1400;border-color:#fff;font-size:20px;padding:12px 30px;margin-top:16px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+dt{font-family:var(--font-nagl);color:#fff;font-size:14px;white-space:nowrap}
+dd{margin:0;color:var(--szary)}
+#koniec .liczba{font-family:var(--font-nagl);font-size:54px;color:var(--akcent);line-height:1.1}
+@media (max-width:560px){#lot{font-size:20px}#mnoznik{font-size:20px}}
+</style>
+<canvas id="scena"></canvas>
+<div class="hud ramka" id="wynik" hidden><span>PUNKTY</span><b id="pkt">0</b></div>
+<div class="hud ramka" id="mnoznik" hidden>x1</div>
+<div class="hud ramka" id="predkosc" hidden><span id="kmh">0</span><small>km/h</small></div>
+<div class="hud" id="postep" hidden><i></i></div>
+<div class="hud" id="lot"></div>
+<div class="hud" id="trik"><b></b><span></span></div>
+<div class="okno" id="menu">
+  <div class="karta">
+    <h1>BIAŁY <em>KORKOCIĄG</em></h1>
+    <p>Zjeżdżasz na nartach, wybijasz się ze skoczni i kręcisz w powietrzu obroty, salta i korki. Im trudniejszy trik i im więcej udanych lądowań pod rząd, tym więcej punktów.</p>
+    <h2>TRASA</h2><div class="wybor" id="w-trasa"></div><p id="opis-trasy" style="margin-top:8px"></p>
+    <h2>STEROWANIE</h2>
+    <dl>
+      <dt>A / D albo ← →</dt><dd>na śniegu skręt, w powietrzu obrót</dd>
+      <dt>W albo ↑</dt><dd>na śniegu pozycja zjazdowa (szybciej), w powietrzu salto w przód</dd>
+      <dt>S albo ↓</dt><dd>na śniegu hamowanie, w powietrzu salto w tył</dd>
+      <dt>SPACJA</dt><dd>wybicie, najlepiej na samym progu skoczni</dd>
+      <dt>J / K / L</dt><dd>chwyty nart w locie (trzymaj): Mute, Safety, Japan</dd>
+      <dt>R / Esc</dt><dd>od nowa / powrót do menu</dd>
+    </dl>
+    <p style="margin-top:10px">Obrót razem z saltem to <b style="color:#fff">korek</b>. Ląduj nartami w dół stoku, inaczej będzie gleba i mnożnik przepada. Na poręcz wystarczy wjechać albo na nią wskoczyć.</p>
+    <button class="glowny" id="start">JAZDA!</button>
+  </div>
+</div>
+<div class="okno" id="koniec" hidden>
+  <div class="karta" style="text-align:center">
+    <h1>META!</h1>
+    <p id="k-trasa"></p>
+    <div class="liczba" id="k-pkt">0</div>
+    <p id="k-rekord"></p>
+    <p id="k-trik"></p>
+    <div class="wybor" style="justify-content:center"><button class="glowny" id="jeszcze">JESZCZE RAZ</button><button class="glowny" id="do-menu" style="background:rgba(255,255,255,.1);color:#fff">MENU</button></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const NACH = .34, GRAW = 13, SZER = 37;
+const TRASY = [
+  {nazwa:'SNOWPARK', typ:0, dl:1250, ziarno:3, opis:'Skocznie na zmianę z poręczami. Dobra trasa na początek.'},
+  {nazwa:'WIELKIE SKOCZNIE', typ:1, dl:1500, ziarno:8, opis:'Kilka ogromnych skoczni z długim lotem. Tu kręci się potrójne korki.'},
+  {nazwa:'LEŚNY ZJAZD', typ:2, dl:1500, ziarno:17, opis:'Kręta przecinka między drzewami, małe hopki i urwiska. Uderzenie w drzewo kończy się glebą.'}
+];
+const CHWYTY = [['KeyJ','MUTE'],['KeyK','SAFETY'],['KeyL','JAPAN']];
+function los32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let zapis = {rekordy:[0,0,0]};
+try{ const z = JSON.parse(localStorage.getItem('bialy-korkociag')); if(z && Array.isArray(z.rekordy)) zapis = z; }catch(e){}
+const zapisz = () => { try{ localStorage.setItem('bialy-korkociag', JSON.stringify(zapis)); }catch(e){} };
+
+/* ---------- scena ---------- */
+const canvas = $('scena');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fc4f5); scene.fog = new THREE.Fog(0xd6e8fb, 140, 640);
+const kamera = new THREE.PerspectiveCamera(70, 1, .2, 900); scene.add(kamera);
+function rozmiar(){ const w = window.innerWidth, h = window.innerHeight; renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2)); renderer.setSize(w, h, false); kamera.aspect = w/h; kamera.updateProjectionMatrix(); }
+window.addEventListener('resize', rozmiar); rozmiar();
+scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x7f97b8, .6));
+const slonce = new THREE.DirectionalLight(0xfff3dc, .6); slonce.position.set(-60, 50, -40); scene.add(slonce);
+const swiat = new THREE.Group(); scene.add(swiat);
+
+/* ---------- trasa: stok opisany wzorem, do tego skocznie i poręcze ---------- */
+let trasa = TRASY[0], nrTrasy = 0, cechy = [], drzewa = [], kubly = [];
+const srodekLasu = z => 13*Math.sin(z/62) + 6*Math.sin(z/23);
+function zbudujCechy(){
+  cechy = []; const r = los32(trasa.ziarno); let z = 120, i = 0;
+  if(trasa.typ===0) while(z<trasa.dl-230){
+    if(i%3===2){ const L = 22+r()*10; for(const x of [-5,5]) cechy.push({typ:1, z, L, x:x+(r()-.5)*2, H:.7, w:1}); z += L+60; }
+    else { const H = 2.3+i*.24, L = 11+i*.5; cechy.push({typ:0, z, L, H, x:(r()-.5)*12, w:20, wyk:2}); z += L+92+i*5; }
+    i++; }
+  else if(trasa.typ===1) while(z<trasa.dl-260){ const H = 4.2+i*.55, L = 16+i; cechy.push({typ:0, z, L, H, x:0, w:28, wyk:2}); z += L+165+i*8; i++; }
+  else while(z<trasa.dl-200){
+    if(r()<.6) cechy.push({typ:0, z, L:8, H:1.7+r()*1.3, x:srodekLasu(z+4), w:10, wyk:2});
+    else cechy.push({typ:0, z, L:14, H:3.2, x:srodekLasu(z+7), w:13, wyk:1});
+    z += 75+r()*50; }
+}
+function teren(x, z, bezPoreczy){
+  let y = -NACH*z + Math.pow(Math.abs(x)/40, 4)*6 + Math.sin(x*.21+z*.05)*.22 + Math.sin(z*.083)*.6;
+  for(const f of cechy){ if(z<f.z || z>f.z+f.L) continue; const dx = Math.abs(x-f.x);
+    if(f.typ===0){ if(dx>=f.w/2) continue; const t = (z-f.z)/f.L, k = Math.min(1, (f.w/2-dx)/2); y += f.H*Math.pow(t, f.wyk)*k*k*(3-2*k); }
+    else if(!bezPoreczy && dx<.5) y += f.H*Math.min(1, (z-f.z)/2.5); }
+  return y;
+}
+const porecz = (x,z) => { for(const f of cechy) if(f.typ===1 && z>=f.z && z<=f.z+f.L && Math.abs(x-f.x)<.5) return f; return null; };
+function zbudujSwiat(){
+  for(const o of swiat.children.slice()){ swiat.remove(o); if(o.geometry) o.geometry.dispose(); }
+  zbudujCechy();
+  // śnieg: siatka wysokości, przy skoczniach lekko niebieska, żeby było je widać z daleka
+  const xs = [-90,-72,-58,-48,-42]; for(let x=-38;x<=38;x+=2) xs.push(x); xs.push(42,48,58,72,90);
+  const dz = 1.5, nz = Math.ceil((trasa.dl+110)/dz)+1, nx = xs.length, poz = new Float32Array(nx*nz*3), kol = new Float32Array(nx*nz*3), ind = [];
+  for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const x = xs[i], z = -50+j*dz, k = (j*nx+i)*3, y = teren(x,z,true), baza = -NACH*z + Math.pow(Math.abs(x)/40,4)*6 + Math.sin(x*.21+z*.05)*.22 + Math.sin(z*.083)*.6;
+    poz[k] = x; poz[k+1] = y; poz[k+2] = z; const sk = Math.min(1, (y-baza)*.8), pas = (Math.floor(z/4)%2 ? .035 : 0) + (Math.abs(x)<38 && Math.floor((x+38)/2)%2 ? .02 : 0);      // ślady ratraka, żeby było widać prędkość i rzeźbę stoku
+    kol[k] = .9-pas-sk*.3; kol[k+1] = .95-pas-sk*.14; kol[k+2] = 1; }
+  for(let j=0;j<nz-1;j++) for(let i=0;i<nx-1;i++){ const a = j*nx+i, b = a+1, c = a+nx, d = c+1; ind.push(a,c,b, b,c,d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(poz,3)); g.setAttribute('color', new THREE.BufferAttribute(kol,3)); g.setIndex(ind); g.computeVertexNormals();
+  swiat.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({vertexColors:true})));
+  // poręcze i tyczki przy progach skoczni
+  const matPor = new THREE.MeshLambertMaterial({color:0xff7a1a}), matTyk = new THREE.MeshLambertMaterial({color:0x1f6fe0}), matNoga = new THREE.MeshLambertMaterial({color:0x39424f});
+  for(const f of cechy){
+    if(f.typ===1){ const m = new THREE.Mesh(new THREE.BoxGeometry(.5,.16,f.L-2.5), matPor), zs = f.z+2.5+(f.L-2.5)/2; m.position.set(f.x, teren(f.x,zs,true)+f.H-.08, zs); m.rotation.x = Math.atan(NACH); swiat.add(m);
+      const w = new THREE.Mesh(new THREE.BoxGeometry(.5,.16,2.7), matPor); w.position.set(f.x, teren(f.x,f.z+1.25,true)+f.H/2-.08, f.z+1.25); w.rotation.x = Math.atan(NACH)-Math.atan(f.H/2.5); swiat.add(w);
+      for(let z=f.z+3;z<f.z+f.L;z+=5){ const n = new THREE.Mesh(new THREE.BoxGeometry(.14,f.H,.14), matNoga); n.position.set(f.x, teren(f.x,z,true)+f.H/2-.1, z); swiat.add(n); } }
+    else for(const s of [-1,1]){ const x = f.x+s*(f.w/2-1), z = f.z+f.L-.3, t = new THREE.Mesh(new THREE.BoxGeometry(.12,2.4,.12), matTyk); t.position.set(x, teren(x,z)+1.2, z); swiat.add(t);
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(.7,.45,.05), matPor); ch.position.set(x+.4, teren(x,z)+2.1, z); swiat.add(ch); }
+  }
+  // bramki startu i mety
+  for(const [z,kolor] of [[14,0x2fbf6b],[trasa.dl-80,0xff3d3d]]){ const mat = new THREE.MeshLambertMaterial({color:kolor});
+    for(const x of [-13,13]){ const s = new THREE.Mesh(new THREE.BoxGeometry(.5,7,.5), mat); s.position.set(x, teren(x,z)+3.5, z); swiat.add(s); }
+    const b = new THREE.Mesh(new THREE.BoxGeometry(26.5,1.1,.4), mat); b.position.set(0, teren(0,z)+6.6, z); swiat.add(b); }
+  // drzewa: po bokach każdej trasy, a na leśnej także na stoku, poza przecinką
+  drzewa = []; kubly = []; const r = los32(trasa.ziarno*7+5), ile = trasa.typ===2 ? 1500 : 620;
+  for(let n=0;n<ile;n++){ const z = -30+r()*(trasa.dl+60); let x;
+    if(trasa.typ===2){ x = (r()*2-1)*64; if(Math.abs(x-srodekLasu(z))<7.5 || z<60) continue; if(cechy.some(f=>z>f.z-12 && z<f.z+f.L+45 && Math.abs(x-f.x)<f.w/2+5)) continue; }
+    else x = (r()<.5 ? -1 : 1)*(27+r()*r()*40);
+    const d = {x, z, y:teren(x,z), s:.8+r()*.9}; drzewa.push(d);
+    if(Math.abs(x)<SZER+2){ const k = Math.floor(z/12); (kubly[k] = kubly[k] || []).push(d); } }
+  const pien = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22,.3,1.6,6), new THREE.MeshLambertMaterial({color:0x5b4030}), drzewa.length);
+  const iglo = new THREE.InstancedMesh(new THREE.ConeGeometry(1.7,5,7), new THREE.MeshLambertMaterial({color:0x1f5a3a}), drzewa.length);
+  const czap = new THREE.InstancedMesh(new THREE.ConeGeometry(1.05,2.2,7), new THREE.MeshLambertMaterial({color:0xf4f9ff}), drzewa.length);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SK = new THREE.Vector3();
+  drzewa.forEach((d,i)=>{ SK.set(d.s,d.s,d.s);
+    M.compose(V.set(d.x,d.y+.7*d.s,d.z), Q, SK); pien.setMatrixAt(i,M); M.compose(V.set(d.x,d.y+3.6*d.s,d.z), Q, SK); iglo.setMatrixAt(i,M); M.compose(V.set(d.x,d.y+5.2*d.s,d.z), Q, SK); czap.setMatrixAt(i,M); });
+  swiat.add(pien, iglo, czap);
+  // góry w tle
+  const rg = los32(trasa.ziarno+90), matGora = new THREE.MeshLambertMaterial({color:0xcfdcec, flatShading:true}), matSzczyt = new THREE.MeshLambertMaterial({color:0xffffff, flatShading:true});
+  for(let n=0;n<26;n++){ const s = n%2 ? 1 : -1, z = -100+(n/26)*(trasa.dl+500), x = s*(170+rg()*170), h = 90+rg()*120, y = -NACH*z-25;
+    const gm = new THREE.Mesh(new THREE.ConeGeometry(h*.75,h,6), matGora); gm.position.set(x,y+h/2,z); gm.rotation.y = rg()*3; swiat.add(gm);
+    const sm = new THREE.Mesh(new THREE.ConeGeometry(h*.27,h*.36,6), matSzczyt); sm.position.set(x,y+h*.83,z); sm.rotation.y = gm.rotation.y; swiat.add(sm); }
+}
+
+/* ---------- narciarz z klocków ---------- */
+const narciarz = new THREE.Group(), obrot = new THREE.Group(), model = new THREE.Group(), nogi = new THREE.Group(); scene.add(narciarz); narciarz.add(obrot); obrot.add(model); obrot.position.y = .9; obrot.rotation.order = 'YXZ'; model.position.y = -.9;
+{ const kl = (w,h,d,k,x,y,z,gr) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({color:k})); m.position.set(x,y,z); (gr||model).add(m); return m; };
+  model.add(nogi); nogi.position.y = .78;
+  for(const s of [-1,1]){ kl(.13,.04,1.75,0xff3d6e, s*.17,-.76,.12, nogi); kl(.17,.2,.34,0x20242c, s*.17,-.64,.02, nogi); kl(.17,.6,.19,0x263b66, s*.17,-.3,0, nogi);
+    kl(.14,.5,.16,0xffb41f, s*.36,1.12,.06); kl(.11,.11,.13,0x20242c, s*.36,.84,.1);
+    const kij = kl(.03,1.05,.03,0x30343c, s*.42,.5,-.08); kij.rotation.x = .5; }
+  kl(.5,.62,.3,0xffb41f, 0,1.12,0); kl(.3,.3,.3,0xe9b890, 0,1.6,0); kl(.34,.2,.34,0x1f6fe0, 0,1.74,0); kl(.31,.1,.06,0x16181d, 0,1.62,.16); }
+// śnieg spod nart
+const ILE_SN = 140, snPoz = new Float32Array(ILE_SN*3), snDane = []; for(let i=0;i<ILE_SN;i++) snDane.push({t:0,vx:0,vy:0,vz:0});
+const snGeo = new THREE.BufferGeometry(); snGeo.setAttribute('position', new THREE.BufferAttribute(snPoz,3));
+const snieg = new THREE.Points(snGeo, new THREE.PointsMaterial({color:0xffffff, size:.34, transparent:true, opacity:.9})); snieg.frustumCulled = false; scene.add(snieg);
+let snNr = 0;
+function sypnij(x,y,z,ile,moc){ for(let i=0;i<ile;i++){ const d = snDane[snNr], k = snNr*3; snNr = (snNr+1)%ILE_SN; snPoz[k] = x; snPoz[k+1] = y+.1; snPoz[k+2] = z;
+  d.t = .5+Math.random()*.5; d.vx = (Math.random()-.5)*moc; d.vy = Math.random()*moc*.7; d.vz = (Math.random()-.2)*moc; } }
+
+/* ---------- dźwięk ---------- */
+let audio = null, szumG = null;
+function wlaczDzwiek(){ if(audio) return; try{ audio = new (window.AudioContext||window.webkitAudioContext)();
+  const buf = audio.createBuffer(1, audio.sampleRate*2, audio.sampleRate), d = buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  const zr = audio.createBufferSource(); zr.buffer = buf; zr.loop = true; const f = audio.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .5;
+  szumG = audio.createGain(); szumG.gain.value = 0; zr.connect(f); f.connect(szumG); szumG.connect(audio.destination); zr.start(); }catch(e){ audio = null; } }
+function pik(czest, czas, glosnosc, typ){ if(!audio) return; const o = audio.createOscillator(), g = audio.createGain(); o.type = typ||'sine'; o.frequency.value = czest; o.frequency.exponentialRampToValueAtTime(Math.max(30,czest*.5), audio.currentTime+czas);
+  g.gain.value = glosnosc; g.gain.exponentialRampToValueAtTime(.001, audio.currentTime+czas); o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime+czas); }
+
+/* ---------- stan gry ---------- */
+let stan = 'menu';
+const g = {x:0,y:0,z:0,v:0,vx:0,vz:0,vy:0,kat:0,ziemia:true,wLocie:false,lot:0,obr:0,salto:0,chwyt:-1,chwytT:0,chwyty:[0,0,0],szynaT:0,szynaPkt:0,glebaT:0,pkt:0,mnoz:1,najTrik:'',najPkt:0,korek:0,nach:0,przysiad:0};
+const klaw = {};
+function nowyZjazd(){
+  Object.assign(g, {x:0, z:6, v:5, vx:0, vz:5, vy:0, kat:0, ziemia:true, wLocie:false, lot:0, obr:0, salto:0, chwyt:-1, chwytT:0, chwyty:[0,0,0], szynaT:0, szynaPkt:0, glebaT:0, pkt:0, mnoz:1, najTrik:'', najPkt:0, korek:0});
+  if(trasa.typ===2) g.x = srodekLasu(6);
+  g.y = teren(g.x,g.z); kamera.position.set(g.x, g.y+5, g.z-10); stan = 'gra';
+  for(const id of ['wynik','mnoznik','predkosc','postep']) $(id).hidden = false; $('menu').hidden = true; $('koniec').hidden = true; $('lot').textContent = '';
+}
+function pokazTrik(nazwa, pod, zly){ const e = $('trik'); e.firstElementChild.textContent = nazwa; e.lastElementChild.textContent = pod||''; e.className = 'hud'+(zly ? ' zly' : ''); void e.offsetWidth; e.classList.add('pokaz'); }
+function nazwaTriku(){
+  const obr = Math.round(Math.abs(g.obr)/180)*180, salta = Math.round(Math.abs(g.salto)/360), ile = ['', '', 'PODWÓJNY ', 'POTRÓJNY ', 'POCZWÓRNY '][Math.min(4,salta)];
+  let n = '';
+  if(salta>0 && obr>=360) n = ile+'KOREK '+obr;
+  else if(salta>0) n = ile+(g.salto>0 ? 'FRONTFLIP' : 'BACKFLIP')+(obr===180 ? ' 180' : '');
+  else if(obr>0) n = 'OBRÓT '+obr;
+  let pkt = obr*1.2 + salta*500; if(salta>0 && obr>=360) pkt *= 1.5;
+  CHWYTY.forEach((c,i)=>{ if(g.chwyty[i]>.25){ n += (n ? ' + ' : '')+c[1]; pkt += 150+g.chwyty[i]*400; } });
+  if(!n && g.lot>1){ n = 'DALEKI SKOK'; }
+  if(n) pkt += g.lot*60;
+  return {n, pkt:Math.round(pkt/10)*10};
+}
+function gleba(){ g.glebaT = 1.7; g.mnoz = 1; g.obr = 0; g.salto = 0; g.chwyty = [0,0,0]; g.szynaT = 0; g.szynaPkt = 0; pokazTrik('GLEBA!', 'mnożnik przepadł', true); pik(140,.4,.3,'sawtooth'); sypnij(g.x,g.y,g.z,40,9); }
+function nagroda(nazwa, pkt){ const suma = pkt*g.mnoz; g.pkt += suma; if(suma>g.najPkt){ g.najPkt = suma; g.najTrik = nazwa; }
+  pokazTrik(nazwa, '+'+suma+(g.mnoz>1 ? '  (x'+g.mnoz+')' : '')); g.mnoz = Math.min(10, g.mnoz+1); pik(660,.18,.2); setTimeout(()=>pik(990,.22,.2), 90); }
+function laduj(){
+  const naPoreczy = porecz(g.x,g.z), s = ((g.salto%360)+360)%360, o = ((g.obr%180)+180)%180;
+  const dobrze = (s<70 || s>290) && (naPoreczy || o<58 || o>122);
+  sypnij(g.x,g.y,g.z,22,7); pik(110,.16,.25,'triangle');
+  if(!dobrze){ gleba(); return; }
+  const t = nazwaTriku(); if(t.n) nagroda(t.n, t.pkt);
+  // prędkość idzie dalej w kierunku lotu
+  g.v = Math.hypot(g.vx,g.vz); g.kat = Math.atan2(g.vx,g.vz); g.obr = 0; g.salto = 0; g.chwyty = [0,0,0]; g.przysiad = 1;
+}
+function meta(){ stan = 'meta'; const rek = zapis.rekordy[nrTrasy]||0, nowy = g.pkt>rek; if(nowy){ zapis.rekordy[nrTrasy] = g.pkt; zapisz(); }
+  $('k-trasa').textContent = trasa.nazwa; $('k-pkt').textContent = g.pkt; $('k-rekord').textContent = nowy && g.pkt>0 ? 'Nowy rekord tej trasy!' : 'Rekord tej trasy: '+rek;
+  $('k-trik').textContent = g.najTrik ? 'Najlepszy trik: '+g.najTrik+' (+'+g.najPkt+')' : 'Bez trików tym razem. Spróbuj wybić się spacją na progu skoczni.'; $('koniec').hidden = false; $('lot').textContent = ''; }
+
+function krok(dt){
+  const lewo = klaw.KeyA||klaw.ArrowLeft ? 1 : 0, prawo = klaw.KeyD||klaw.ArrowRight ? 1 : 0, gora = klaw.KeyW||klaw.ArrowUp ? 1 : 0, dol = klaw.KeyS||klaw.ArrowDown ? 1 : 0;
+  const naMecie = stan==='meta';
+  if(g.glebaT>0){                                  // po upadku: koziołki, potem wstajemy w tym samym miejscu
+    g.glebaT -= dt; g.v *= Math.pow(.08, dt); g.vx = Math.sin(g.kat)*g.v; g.vz = Math.cos(g.kat)*g.v;
+    if(g.glebaT<=0){ g.v = Math.max(g.v, 6); g.kat = 0; }
+  }else if(!g.wLocie){
+    const szyna = porecz(g.x,g.z);
+    if(szyna){ g.szynaT += dt; g.szynaPkt += 320*dt; g.x += (szyna.x-g.x)*Math.min(1, dt*8); g.kat *= Math.pow(.02, dt); }
+    else { if(g.szynaT>.3) nagroda('ŚLIZG '+Math.round(g.szynaT*g.v)+' m', Math.round(g.szynaPkt/10)*10); g.szynaT = 0; g.szynaPkt = 0;
+      if(!naMecie) g.kat += (lewo-prawo)*1.75*dt; g.kat = Math.max(-1.3, Math.min(1.3, g.kat)); }
+    const ham = naMecie ? 14 : dol*9;
+    g.v = Math.max(naMecie ? 0 : (dol ? .8 : 2.5), g.v + (6.8*Math.cos(g.kat) + gora*2.6 - ham - .0088*g.v*g.v*(gora ? .72 : 1))*dt);
+    g.vx = Math.sin(g.kat)*g.v; g.vz = Math.cos(g.kat)*g.v;
+    if(klaw.skok && !naMecie){ g.vy += 6.6; pik(300,.1,.12); }
+    if((lewo!==prawo || dol) && g.v>6 && Math.random()<dt*40) sypnij(g.x,g.y,g.z,2,5);
+  }else{
+    g.lot += dt; g.obr += (lewo-prawo)*430*dt; g.salto += (gora-dol)*340*dt;
+    g.chwyt = -1; CHWYTY.forEach((c,i)=>{ if(klaw[c[0]] && g.chwyt<0){ g.chwyt = i; g.chwyty[i] += dt; } });
+  }
+  klaw.skok = false;
+  let nx = g.x+g.vx*dt; const nz = g.z+g.vz*dt;
+  if(Math.abs(nx)>SZER){ nx = Math.sign(nx)*SZER; g.kat *= .9; }
+  const gn = teren(nx,nz);
+  g.vy -= GRAW*dt; const yb = g.y+g.vy*dt;
+  if(yb<=gn || (!g.wLocie && yb-gn<1.1 && porecz(nx,nz))){ const spadek = gn-teren(g.x,g.z);          // po lądowaniu narciarz od razu sunie po stoku, a nie odbija się
+    if(g.wLocie){ g.wLocie = false; g.x = nx; g.z = nz; g.y = gn-spadek; if(g.glebaT<=0) laduj(); g.lot = 0; }
+    g.vy = Math.max(-40, Math.min(40, (gn-g.y)/dt)); g.y = gn; g.ziemia = true; }
+  else { g.y = yb; g.ziemia = false; if(yb-gn>.35 && !g.wLocie){ g.wLocie = true; g.lot = 0; if(g.szynaT>.3){ nagroda('ŚLIZG '+Math.round(g.szynaT*g.v)+' m', Math.round(g.szynaPkt/10)*10); } g.szynaT = 0; g.szynaPkt = 0; } }
+  g.x = nx; g.z = nz;
+  // drzewa
+  if(g.glebaT<=0 && g.y-gn<3){ const k = Math.floor(g.z/12); for(const kk of [k-1,k,k+1]){ const l = kubly[kk]; if(!l) continue;
+    for(const d of l) if(Math.abs(d.x-g.x)<.75*d.s && Math.abs(d.z-g.z)<.75*d.s){ g.v *= .15; g.x += (g.x<d.x ? -1 : 1)*1.2; gleba(); break; } } }
+  if(stan==='gra' && g.z>trasa.dl-80 && !g.wLocie) meta();
+}
+function rysuj(dt){
+  // sylwetka
+  const cx = Math.sin(g.kat), cz = Math.cos(g.kat), spad = teren(g.x,g.z)-teren(g.x+cx*1.2,g.z+cz*1.2), celNach = g.wLocie ? .15 : Math.atan2(spad,1.2);
+  g.nach += (celNach-g.nach)*Math.min(1, dt*10); g.przysiad = Math.max(0, g.przysiad-dt*3);
+  const krecKorek = g.wLocie && Math.abs(g.obr)>40 && Math.abs(g.salto)>40; g.korek += ((krecKorek ? .55 : 0)-g.korek)*Math.min(1, dt*5);
+  narciarz.position.set(g.x,g.y,g.z);
+  const R = Math.PI/180, szyna = !g.wLocie && porecz(g.x,g.z);
+  if(g.glebaT>0){ const t = 1.7-g.glebaT; obrot.rotation.set(t*9*Math.max(0,g.glebaT-.4), g.kat+t*3, .9*Math.min(1,t*3)); obrot.position.y = .45; }
+  else { obrot.rotation.set((szyna ? 0 : g.nach)+g.salto*R, g.kat+g.obr*R+(szyna ? Math.PI/2 : 0), g.korek*Math.sin(g.obr*R*.5)); obrot.position.y = .9; }
+  const zjazd = (klaw.KeyW||klaw.ArrowUp) && !g.wLocie ? .78 : 1; model.scale.y += ((zjazd-g.przysiad*.2)-model.scale.y)*Math.min(1, dt*12);
+  const celNog = g.wLocie ? [[.55,0,.45],[-.6,0,0],[.2,0,-.5]][g.chwyt] || [.25,0,0] : [0,0,0];
+  nogi.rotation.x += (celNog[0]-nogi.rotation.x)*Math.min(1,dt*12); nogi.rotation.z += (celNog[2]-nogi.rotation.z)*Math.min(1,dt*12);
+  // śnieg
+  for(let i=0;i<ILE_SN;i++){ const d = snDane[i], k = i*3; if(d.t<=0){ snPoz[k+1] = -9999; continue; } d.t -= dt; d.vy -= 12*dt; snPoz[k] += d.vx*dt; snPoz[k+1] += d.vy*dt; snPoz[k+2] += d.vz*dt; }
+  snGeo.attributes.position.needsUpdate = true;
+  // kamera za plecami, wzdłuż kierunku jazdy
+  const dl = Math.hypot(g.vx*.5, g.vz)||1, kx = g.vx*.5/dl, kz = Math.max(.5, g.vz/dl), cel = new THREE.Vector3(g.x-kx*9, g.y+4.4+(g.wLocie ? 1.2 : 0), g.z-kz*9.5);
+  cel.y = Math.max(cel.y, teren(cel.x,cel.z)+1.6); kamera.position.lerp(cel, 1-Math.exp(-7*dt)); kamera.lookAt(g.x, g.y+1.2, g.z+4);
+  const fov = 68+Math.min(16, g.v*.45); if(Math.abs(kamera.fov-fov)>.3){ kamera.fov += (fov-kamera.fov)*Math.min(1,dt*3); kamera.updateProjectionMatrix(); }
+  // napisy
+  $('pkt').textContent = g.pkt; $('mnoznik').textContent = 'x'+g.mnoz; $('kmh').textContent = Math.round(g.v*3.6);
+  $('postep').firstElementChild.style.width = Math.max(0, Math.min(100, g.z/(trasa.dl-80)*100))+'%';
+  let napis = '';
+  if(stan==='gra' && g.glebaT<=0){ if(g.wLocie && g.lot>.25){ const t = nazwaTriku(); napis = t.n || ''; } else if(g.szynaT>.2) napis = 'ŚLIZG +'+Math.round(g.szynaPkt/10)*10; }
+  if($('lot').textContent!==napis) $('lot').textContent = napis;
+  if(szumG) szumG.gain.value = stan==='menu' ? 0 : Math.min(.22, g.v*.006)*(g.wLocie ? .6 : 1);
+}
+let ost = performance.now();
+function petla(teraz){
+  const dt = Math.min(.05, (teraz-ost)/1000); ost = teraz;
+  if(stan!=='menu'){ krok(dt); rysuj(dt); }
+  else { const t = teraz/1000, z = 120+(t*14)%(trasa.dl-400); kamera.position.set(Math.sin(t*.2)*18, teren(0,z)+13, z-20); kamera.lookAt(0, teren(0,z+40)+2, z+40); narciarz.position.set(0, teren(0,z+22), z+22); obrot.rotation.set(.3, t*2, 0); }
+  renderer.render(scene, kamera); requestAnimationFrame(petla);
+}
+
+/* ---------- sterowanie i menu ---------- */
+window.addEventListener('keydown', e => {
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  if(e.code==='Space' && !e.repeat && stan==='gra') klaw.skok = true;
+  if(e.code==='KeyR' && stan!=='menu') nowyZjazd();
+  if(e.code==='Escape' && stan!=='menu') doMenu();
+  if(e.code==='Enter' && stan==='meta') nowyZjazd();
+  klaw[e.code] = true;
+});
+window.addEventListener('keyup', e => { klaw[e.code] = false; });
+window.addEventListener('blur', () => { for(const k in klaw) klaw[k] = false; });
+function doMenu(){ stan = 'menu'; $('menu').hidden = false; $('koniec').hidden = true; for(const id of ['wynik','mnoznik','predkosc','postep']) $(id).hidden = true; $('lot').textContent = ''; wyborTrasy(); }
+function wyborTrasy(){ const el = $('w-trasa'); el.innerHTML = '';
+  TRASY.forEach((t,i)=>{ const b = document.createElement('button'); b.textContent = t.nazwa; b.id = 'w-trasa-'+i; if(i===nrTrasy) b.className = 'wyb';
+    b.onclick = () => { if(i!==nrTrasy){ nrTrasy = i; trasa = t; zbudujSwiat(); } wyborTrasy(); }; el.appendChild(b); });
+  $('opis-trasy').textContent = trasa.opis+' Rekord: '+(zapis.rekordy[nrTrasy]||0)+' pkt.'; }
+$('start').onclick = () => { wlaczDzwiek(); nowyZjazd(); };
+$('jeszcze').onclick = nowyZjazd; $('do-menu').onclick = doMenu;
+zbudujSwiat(); wyborTrasy(); requestAnimationFrame(petla);
+window.__gra = {g, klaw, stan:()=>stan, cechy:()=>cechy, teren, nazwaTriku};
+})();
+</script>
