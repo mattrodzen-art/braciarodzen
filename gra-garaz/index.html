@@ -1,6 +1,6 @@
 <title>Garaż 44</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Barlow:wght@400;500;600&display=swap">
 <style>
 /* Layout: pełnoekranowa scena 3D renderowana w niskiej rozdzielczości (grube piksele); HUD w rogach jak w automacie arcade, panele menu i wyników na środku. */
 :root{
@@ -14,13 +14,13 @@
   --czerw:#ff4d4d;
   --zolty:#ffd23f;
   --ziel:#5fe08a;
-  --font-piks:"Press Start 2P","Courier New",monospace;
-  --font-tekst:"VT323","Courier New",monospace;
+  --font-piks:"Russo One","Arial Black",sans-serif;
+  --font-tekst:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 html,body{height:100%}
-body{background:var(--tlo);color:var(--tekst);font-family:var(--font-tekst);font-size:22px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+body{background:var(--tlo);color:var(--tekst);font-family:var(--font-tekst);font-size:17px;line-height:1.4;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
 body.gra, body.gra #scena{cursor:none}
-#scena{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#scena{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;z-index:2;pointer-events:none;font-family:var(--font-piks);font-size:12px;line-height:1.5;text-shadow:2px 2px 0 #000}
 #wynik{top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:var(--panel);border:3px solid var(--ramka);padding:8px 14px}
 #wynik b{font-size:18px} #w-n{color:var(--nieb)} #w-c{color:var(--czerw)} #czas{color:var(--zolty)}
@@ -156,24 +156,28 @@ const wrog = (a,b) => a!==b && (!druzynowy() || a.druzyna!==b.druzyna);
 
 /* ---------- renderer: niska rozdzielczość = grube piksele ---------- */
 const canvas = $('scena');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:false});
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
 const scene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(74, 1, .08, 400);
 kamera.rotation.order = 'YXZ'; scene.add(kamera);
 function rozmiar(){
   const w = window.innerWidth, h = window.innerHeight, skala = Math.max(1, Math.round(h/420));
-  renderer.setPixelRatio(1); renderer.setSize(Math.ceil(w/skala), Math.ceil(h/skala), false);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2)); renderer.setSize(w, h, false);      // pełna rozdzielczość, bez grubych pikseli
   kamera.aspect = w/h; kamera.updateProjectionMatrix();
 }
 window.addEventListener('resize', rozmiar); rozmiar();
-scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, .85));
+scene.add(new THREE.HemisphereLight(0xdfe6f2, 0x4a4f58, .5));
 const slonce = new THREE.DirectionalLight(0xfff2d6, .7); slonce.position.set(30,60,20); scene.add(slonce);
 
 /* ---------- pikselowe tekstury 16×16 ---------- */
 function los32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function tekstura(rysuj, powt){
-  const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); rysuj(g, los32(7));
-  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = los32(7);
+  g.imageSmoothingEnabled = true; g.save(); g.scale(8,8); rysuj(g, r); g.restore();
+  // wygładzenie kloców i drobne ziarno, żeby powierzchnie wyglądały jak materiał, a nie jak piksele
+  g.filter = 'blur(2.2px)'; g.drawImage(c,0,0); g.filter = 'none';
+  for(let i=0;i<5200;i++){ g.fillStyle = r()<.5 ? 'rgba(255,255,255,'+(r()*.07)+')' : 'rgba(0,0,0,'+(r()*.09)+')'; g.fillRect(r()*128, r()*128, 1+r()*2, 1+r()*2); }
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if(powt) t.repeat.set(powt,powt); return t;
 }
 const szum = (g, r, kolory) => { for(let y=0;y<16;y++) for(let x=0;x<16;x++){ g.fillStyle = kolory[Math.floor(r()*kolory.length)]; g.fillRect(x,y,1,1); } };
@@ -254,7 +258,7 @@ function generuj(def){
 function buduj(def){
   for(const o of swiat.children.slice()){ swiat.remove(o); if(o.geometry) o.geometry.dispose(); }
   scene.background = new THREE.Color(def.niebo); scene.fog = new THREE.Fog(def.niebo, 22, 105);
-  slonce.intensity = .3;
+  slonce.intensity = .22;
   const dane = def.typy.map(()=>({p:[],u:[],n:[]}));
   const czworo = (d, a,b,c,e, nx,ny,nz, uw,vh, v0) => { d.p.push(...a,...b,...c, ...a,...c,...e); for(let i=0;i<6;i++) d.n.push(nx,ny,nz);
     d.u.push(0,v0, uw,v0, uw,v0+vh, 0,v0, uw,v0+vh, 0,v0+vh); };
@@ -278,6 +282,8 @@ function buduj(def){
   const strop = new THREE.Mesh(new THREE.PlaneGeometry(G*CS,G*CS), new THREE.MeshLambertMaterial({map:texStrop})); strop.rotation.x = Math.PI/2; strop.position.y = SUFIT; swiat.add(strop);
   const matLampa = new THREE.MeshBasicMaterial({color:0xfff4cf}), matLinia = new THREE.MeshBasicMaterial({color:0xe2c02c});
   for(let x=3;x<G;x+=6) for(let z=5;z<G-4;z+=5){ const l = new THREE.Mesh(new THREE.BoxGeometry(3,.12,.35), matLampa); l.position.set(srodek(x),SUFIT-.08,srodek(z)); swiat.add(l); }
+  // dziewięć punktów światła pod stropem daje jaśniejsze i ciemniejsze miejsca, jak w prawdziwym garażu
+  for(const fx of [-.62,0,.62]) for(const fz of [-.62,0,.62]){ const pl = new THREE.PointLight(0xfff0cc, .95, 46, 1.6); pl.position.set(fx*POL, SUFIT-.6, fz*POL); swiat.add(pl); }
   for(let x=2;x<G-2;x+=3) for(const zz of [3.6, G-3.6]){ const l = new THREE.Mesh(new THREE.BoxGeometry(.14,.02,3), matLinia); l.position.set(x*CS-POL,.02,zz*CS-POL+(zz<G/2?2.2:-2.2)); swiat.add(l); }
   // apteczki i amunicja w symetrycznych miejscach
   for(const p of apteczki.concat(amunicje, lezace)) scene.remove(p.m);
