@@ -185,7 +185,7 @@ table.wyniki{width:100%;border-collapse:collapse;font-family:var(--font-hud);fon
 <div class="zaslona" id="ekran-start">
   <div class="karta">
     <h1>Grand Prix <span>Zatoki</span></h1>
-    <p>Sezon na czterech torach ze skoczniami. Wybierz samochód, formułę albo motor. Kwadracik przy pozycji i monitory przy torze pokazują flagę: zielona — jedź, żółta — zwolnij, czerwona — zatrzymaj się. Za najechanie na rywala, zajechanie drogi i jazdę na czerwonej są kary w boksie. Boks jest po prawej stronie przed linią startu.</p>
+    <p>Sezon na torach ze skoczniami. Wszystkie wozy są elektryczne: limuzyna, kompakt, SUV, Cyberpancerz, ciągnik, latający Aeron i Rakietowy Roadster. Shift (gracz 2: lewy Shift, gracz 3: U) odpala dopalacz Roadstera do 1000 km/h albo unosi Aerona nad tor. Kwadracik przy pozycji i monitory przy torze pokazują flagę: zielona — jedź, żółta — zwolnij, czerwona — zatrzymaj się. Za najechanie na rywala, zajechanie drogi i jazdę na czerwonej są kary w boksie. Boks jest po prawej stronie przed linią startu.</p>
     <div class="rzad">
       <div><h2>Gracze</h2><div class="wybor" id="w-gracze"></div></div>
       <div><h2>Okrążenia</h2><div class="wybor" id="w-okr"></div></div>
@@ -270,14 +270,16 @@ const MOTYWY = {
 };
 // rodzaje pojazdów: wymiary do zderzeń i mnożniki fizyki
 const TYPY = {
-  auto:   {nazwa:'Samochód',      dl:4.95, sz:2.1, moc:1,    grip:1,    ham:1,   opor:1,   wytrz:1,   drift:1,   skok:1,   ai:1,    wys:1.25, kam:[-.3,1.14,-.34]},
-  drift:  {nazwa:'Driftowóz',     dl:4.95, sz:2.2, moc:1.3,  grip:.96,  ham:1,   opor:1.05,wytrz:1.15,drift:1.5,  skok:1,   ai:1,    wys:1.25, kam:[-.3,1.14,-.34], prog:.06, bok:.4},
-  formula:{nazwa:'Formuła',       dl:5.3,  sz:1.95,moc:1.25, grip:1.4,  ham:1.45,opor:.9,  wytrz:.7,  drift:.3,  skok:.9,  ai:1.03, wys:.95,  kam:[.82,.9,0]},
-  motor:  {nazwa:'Motor',         dl:2.3,  sz:.95, moc:1.2,  grip:.94,  ham:.9,  opor:1.05,wytrz:.55, drift:.55, skok:1.15,ai:1,    wys:.6,   kam:[.44,1.5,0]},
-  // elektryczny kanciasty wóz: najszybszy i najzwrotniejszy w grze, ale blacha gnie się najłatwiej
-  cyber:  {nazwa:'Cyberpancerz (elektryczny)', dl:5.4, sz:2.15, moc:1.7, grip:1.5, ham:1.4, opor:.78, wytrz:.4, drift:.5, skok:1, ai:1.05, wys:1.3, kam:[.75,1.42,-.4], zwrot:1.35, elektryczny:true}
+  auto:   {nazwa:'Rakietowy Roadster', dl:4.95, sz:2.1,  moc:1.4,  grip:1.2,  ham:1.25,opor:.8,  wytrz:.9,  drift:.8,  skok:1,   ai:1.03, wys:1.25, kam:[-.3,1.14,-.34], elektryczny:true, dopalacz:true},
+  sedan:  {nazwa:'Limuzyna S',         dl:4.95, sz:1.95, moc:1.25, grip:1.15, ham:1.15,opor:.9,  wytrz:1,   drift:.8,  skok:1,   ai:1.02, wys:1.25, kam:[.5,1.1,-.35],   elektryczny:true},
+  kompakt:{nazwa:'Kompakt 3',          dl:4.3,  sz:1.85, moc:1.1,  grip:1.25, ham:1.2, opor:.95, wytrz:.9,  drift:.9,  skok:1.05,ai:1,    wys:1.3,  kam:[.5,1.15,-.33],  zwrot:1.15, elektryczny:true},
+  suv:    {nazwa:'SUV X',              dl:5.0,  sz:2.05, moc:1.15, grip:1.05, ham:1.05,opor:1.05,wytrz:1.3, drift:.7,  skok:1,   ai:1,    wys:1.65, kam:[.85,1.45,-.38], elektryczny:true},
+  // elektryczny kanciasty wóz: bardzo szybki i najzwrotniejszy w grze, ale blacha gnie się najłatwiej
+  cyber:  {nazwa:'Cyberpancerz',       dl:5.4,  sz:2.15, moc:1.7,  grip:1.5,  ham:1.4, opor:.78, wytrz:.4,  drift:.5,  skok:1,   ai:1.05, wys:1.3,  kam:[.75,1.42,-.4],  zwrot:1.35, elektryczny:true},
+  ciagnik:{nazwa:'Ciągnik Mega',       dl:6.8,  sz:2.5,  moc:1.05, grip:.95,  ham:.9,  opor:1.2, wytrz:2.2, drift:.5,  skok:.8,  ai:.97,  wys:2.9,  kam:[2.7,2.6,-.5],   elektryczny:true},
+  lot:    {nazwa:'Latający Aeron',     dl:4.6,  sz:1.9,  moc:1.3,  grip:1.2,  ham:1.2, opor:.85, wytrz:.7,  drift:.6,  skok:1.1, ai:1.02, wys:1.2,  kam:[.5,1.05,-.33],  elektryczny:true, lata:true}
 };
-const TYP_ZESP = ['auto','formula','auto','formula','auto','motor','formula','auto','motor','cyber'];
+const TYP_ZESP = ['auto','sedan','suv','kompakt','cyber','sedan','ciagnik','lot','kompakt','suv'];
 const RL = 10, RH = 1.3;                  // skocznia: długość i wysokość
 
 /* ---------- renderer i scena ---------- */
@@ -734,7 +736,7 @@ function zbudujBolid(zesp, W){
   return {grupa:gr, kad, nadw, pw, tw, kola, m1, cien, stopMat, war:W};
 }
 // formuła i motor zbudowane z brył, scalone w kilka siatek
-let SZ_FORM = null, SZ_MOTOR = null, SZ_CYBER = null;
+let SZ_FORM = null, SZ_MOTOR = null, SZ_CYBER = null; const SZ_WOZ = {};
 const matStal = new THREE.MeshStandardMaterial({color:0xd3d8df, metalness:.25, roughness:.42});      // jasna, gładka blacha cyberpancerza
 function szablony(){
   const geoFelga = new THREE.CylinderGeometry(.215,.215,1.02,14).rotateX(Math.PI/2), geoPasek = new THREE.TorusGeometry(.275,.018,4,24);
@@ -784,6 +786,29 @@ function szablony(){
     tw.pudlo('stop', .06,.09,1.96, -2.61,1.0,0); tw.pudlo('kar', .16,.22,2.0, -2.6,.46,0); tw.pudlo('m2', .05,.3,1.2, -2.62,.72,0);
     SZ_CYBER = {kad:kad.wynik(), pw:pw.wynik(), tw:tw.wynik(), kola:[[1.72,.42,.92,kolo(.34,.42),.34,.42],[1.72,.42,-.92,kolo(.34,.42),.34,.42],[-1.62,.42,.92,kolo(.34,.42),.34,.42],[-1.62,.42,-.92,kolo(.34,.42),.34,.42]]};
   }
+  // pozostałe elektryki z jednego przepisu: dół nadwozia, kabina z pochyłymi szybami, światła, zderzaki i nadkola
+  const woz = o => { const kad = Zbior(), pw = Zbior(), tw = Zbior(), y1 = o.y0+o.hd, xp = o.xk+o.lk/2, xt = o.xk-o.lk/2, sk = o.sz-.2, r = o.r;
+    kad.pudlo('m1', o.dl,o.hd,o.sz, 0,o.y0+o.hd/2,0); kad.pudlo('m1', o.lk,o.hk,sk, o.xk,y1+o.hk/2,0);
+    kad.daj('m1', klin(o.lf, sk,.02, sk,o.hk), xp+o.lf/2,y1,0); kad.daj('m1', klin(o.lr, sk,o.hk, sk,.02), xt-o.lr/2,y1,0);
+    kad.daj('wiz', klin(o.lf*.88, sk-.2,.035+(o.hk-.02)*.12, sk-.2,o.hk+.015), xp+o.lf*.44,y1,0);
+    kad.daj('wiz', klin(o.lr*.8, sk-.2,o.hk+.015, sk-.2,.035+(o.hk-.02)*.2), xt-o.lr*.4,y1,0);
+    kad.pudlo('wiz', o.lk*.92,o.hk*.6,sk+.02, o.xk,y1+o.hk*.55,0);
+    for(const x of o.os) kad.pudlo('kar', r*2+.25,r*1.25,o.sz+.03, x,r*.75+.05,0);
+    pw.pudlo('alu', .06,.1,o.sz*.9, o.dl/2+.01,y1-.12,0); pw.pudlo('kar', .14,.16,o.sz, o.dl/2-.02,o.y0+.08,0);
+    tw.pudlo('stop', .06,.1,o.sz*.9, -o.dl/2-.01,y1-.12,0); tw.pudlo('kar', .14,.16,o.sz, -o.dl/2+.02,o.y0+.08,0);
+    if(o.dodatki) o.dodatki(kad, pw, tw);
+    const zk = o.sz/2-.1, kola = []; for(const x of o.os) for(const s of [1,-1]) kola.push([x,r,s*zk,kolo(.3,r),.3,r]);
+    return {kad:kad.wynik(), pw:pw.wynik(), tw:tw.wynik(), kola}; };
+  SZ_WOZ.sedan = woz({dl:4.95,sz:1.95,y0:.28,hd:.5,xk:-.25,lk:1.3,lf:1.15,lr:1.5,hk:.48,r:.36,os:[1.55,-1.5]});
+  SZ_WOZ.kompakt = woz({dl:4.3,sz:1.85,y0:.28,hd:.52,xk:-.15,lk:1.2,lf:.95,lr:.95,hk:.5,r:.34,os:[1.35,-1.3]});
+  SZ_WOZ.suv = woz({dl:5.0,sz:2.05,y0:.36,hd:.66,xk:-.35,lk:2.3,lf:.95,lr:.6,hk:.62,r:.42,os:[1.6,-1.55], dodatki:kad=>{ for(const s of [-1,1]) kad.pudlo('kar', 2.0,.05,.06, -.35,1.68,s*.75); }});
+  SZ_WOZ.ciagnik = woz({dl:6.8,sz:2.5,y0:.5,hd:.8,xk:1.7,lk:1.9,lf:.9,lr:.25,hk:1.9,r:.52,os:[2.4,-2.2], dodatki:kad=>{
+    kad.pudlo('kar', 3.4,.14,1.5, -1.5,1.37,0); kad.pudlo('alu', .9,.1,.9, -1.9,1.48,0);                // siodło pod naczepę
+    for(const s of [-1,1]){ kad.pudlo('m2', 2.2,.5,.3, -.2,.75,s*1.12); kad.pudlo('kar', .08,2.0,.08, .68,2.3,s*1.05); } }});
+  const geoWirnik = new THREE.CylinderGeometry(.78,.78,.04,16);
+  SZ_WOZ.lot = woz({dl:4.6,sz:1.9,y0:.3,hd:.45,xk:-.1,lk:1.2,lf:1.1,lr:1.3,hk:.45,r:.2,os:[1.4,-1.4], dodatki:kad=>{
+    for(const x of [1.75,-1.75]) for(const s of [-1,1]){ kad.pudlo('kar', .14,.09,1.1, x,.62,s*1.4); kad.daj('alu', geoWirnik, x,.72,s*1.95); kad.pudlo('kar', .16,.16,.16, x,.68,s*1.95); }
+    kad.pudlo('m2', .7,.5,.06, -2.0,1.0,0); kad.pudlo('m2', .4,.05,1.5, -2.1,1.24,0); }});
 }
 function zbudujZBryl(zesp, SZ, wSrodku){
   const m1 = new THREE.MeshStandardMaterial({color:zesp.c1, metalness:.45, roughness:.28});
@@ -810,6 +835,7 @@ function zbudujPojazd(zesp, W, typ){
   if(typ==='formula') b = zbudujZBryl(zesp, SZ_FORM, false);
   else if(typ==='motor') b = zbudujZBryl(zesp, SZ_MOTOR, true);
   else if(typ==='cyber') b = zbudujZBryl(zesp, SZ_CYBER, false);
+  else if(SZ_WOZ[typ]) b = zbudujZBryl(zesp, SZ_WOZ[typ], false);
   else{
     b = zbudujBolid(zesp, typ==='drift' ? WAR_DRIFT : W);
     if(typ==='monster'){                       // nadwozie wysoko na wielkich kołach
@@ -820,6 +846,9 @@ function zbudujPojazd(zesp, W, typ){
       b.cien.scale.set(1.25,1.5,1);
     }
   }
+  if(TYPY[typ].dopalacz){                    // płomień z rakiet roadstera, widać go tylko przy włączonym dopalaczu
+    b.plomien = new THREE.Mesh(new THREE.ConeGeometry(.42,1,10).rotateZ(Math.PI/2), new THREE.MeshBasicMaterial({color:0xffa22a, transparent:true, opacity:.85}));
+    b.plomien.position.set(-3.1,.55,0); b.plomien.visible = false; b.grupa.add(b.plomien); }
   b.typ = TYPY[typ]; b.typN = typ;
   return b;
 }
@@ -1669,6 +1698,13 @@ function ruchGracza(a, dt){
     if(w>5 && w<45 && Math.abs(b)<2.6){ cien = .62; break; } }
   const moc = a.bezTylu ? .72 : 1;
   if(gaz) vf += Math.min(8.5*przOpon*T.grip, 330*moc*T.moc/Math.max(vf,1))*dt;
+  // dopalacz roadstera: Shift odpala rakiety, do 1000 km/h w dwie sekundy, potem ładuje się 8 sekund
+  if(T.dopalacz){ if(h.dop===undefined) h.dop = 1;
+    if(jedzie && h.klaw.moc && h.dop>0 && !a.dnf && !a.lot){ if(!h.dopT){ komunikat(h,'DOPALACZ!',false,1.5); dzwiekHuk(.4); } h.dopT = .15; h.dop = Math.max(0, h.dop-dt/2); vf = Math.min(278, vf+150*dt);
+      if(Math.random()<dt*30) dym(a.x-fx*3.5, a.z-fz*3.5, 0xffa030); }
+    else { if(!h.klaw.moc) h.dop = Math.min(1, h.dop+dt/8); h.dopT = Math.max(0, (h.dopT||0)-dt); } }
+  // latający wóz: trzymany Shift unosi go nad tor i nad inne auta
+  if(T.lata) a.wzlot = (a.wzlot||0) + ((jedzie && h.klaw.moc && !a.dnf ? 5 : 0)-(a.wzlot||0))*Math.min(1, dt*2.2);
   if(ham){ if(vf>.5) vf -= (13+.002*vf*vf)*przOpon*T.ham*dt; else if(neutral==='czerwona') vf = Math.min(vf, 0)*.5; else vf -= 9*dt; }   // na czerwonej fladze hamulec tylko zatrzymuje, nie cofa
   vf -= Math.sign(vf)*(.0006*T.opor*vf*vf*cien*(a.bezTylu?1.2:1) + .35)*dt;
   if(!gaz && !ham && vf>0) vf -= Math.min(vf, 3.5*dt);
@@ -1857,7 +1893,7 @@ function zderzenia(){
     const p = h.a; if(h.pitT>0) continue;
     const fx=Math.cos(p.kat), fz=Math.sin(p.kat);
     for(const c of wszyscy()){
-      if(c===p || c.usuniety || c.pit===3 || (c.h && c.h.id<h.id) || (c.kozl && c.kozl.poza)) continue;
+      if(c===p || c.usuniety || c.pit===3 || (c.h && c.h.id<h.id) || (c.kozl && c.kozl.poza) || (p.wzlot||0)>1.5 || (c.wzlot||0)>1.5) continue;
       const dx=c.x-p.x, dz=c.z-p.z;
       if(dx*dx+dz*dz>49) continue;
       const wz = dx*fx+dz*fz, bok = -dx*fz+dz*fx;
@@ -1905,13 +1941,13 @@ function kamera(h, dt){
     cam.position.set(p.x+fx*5.5-n.x*5.5, 2.4, p.z+fz*5.5-n.z*5.5); cel3.set(p.x,.6,p.z);
   }else if(h.kamTryb===1 && !p.dnf){
     // oczami kierowcy: fotel po lewej, widać deskę, kierownicę i maskę
-    const W = p.war, K = p.typ.kam, cx = Math.cos(p.kat), cz = Math.sin(p.kat), lx = K[0]*W.sx, lz = K[2]*W.sz, wy = K[1]*(p.kokpitG?W.sy:1) + (p.y||0);
+    const W = p.war, K = p.typ.kam, cx = Math.cos(p.kat), cz = Math.sin(p.kat), lx = K[0]*W.sx, lz = K[2]*W.sz, wy = K[1]*(p.kokpitG?W.sy:1) + (p.y||0) + (p.wzlot||0);
     cam.position.set(p.x+cx*lx-cz*lz+dx*.3, wy+dy*.3, p.z+cz*lx+cx*lz);
     const sk = h.skret*.9;
     cel3.set(p.x+cx*18-cz*(lz+sk*3), wy-.03, p.z+cz*18+cx*(lz+sk*3));
   }else{
     const odl = 6.8 + av*.022;
-    const wz = (p.typN==='monster' ? 1.3 : 0) + (p.y||0)*.7 + (p.kozl ? p.kozl.y*.5 : 0);
+    const wz = (p.typN==='monster' ? 1.3 : 0) + ((p.y||0)+(p.wzlot||0))*.7 + (p.kozl ? p.kozl.y*.5 : 0);
     cam.position.set(p.x-fx*odl+dx, 2.35+wz+dy, p.z-fz*odl);
     cel3.set(p.x+Math.cos(p.kat)*7, 1.0+wz, p.z+Math.sin(p.kat)*7);
   }
@@ -2062,7 +2098,8 @@ function klatka(t){
   for(const a of auta){
     if(a.naLawecie) continue;
     const k = a.kozl;
-    a.grupa.position.set(a.x, (a.y||0) + (k ? k.y + (1-Math.cos(k.rot))*.5*a.typ.wys : 0), a.z); a.grupa.rotation.y = -a.kat;
+    a.grupa.position.set(a.x, (a.y||0) + (a.wzlot||0) + (a.typ.lata && !a.dnf ? .22+Math.sin(performance.now()/260+a.box)*.05 : 0) + (k ? k.y + (1-Math.cos(k.rot))*.5*a.typ.wys : 0), a.z); a.grupa.rotation.y = -a.kat;
+    if(a.plomien){ const pali = !!(a.h && a.h.dopT>0); a.plomien.visible = pali; if(pali) a.plomien.scale.set(1.6+Math.random()*1.6, .8+Math.random()*.4, .8+Math.random()*.4); }
     const sk = a.h ? a.h.skret*.3 : 0;
     if(a.h) a.hamuje = !!a.h.klaw.ham && stan==='jazda';
     a.stopMat.color.setHex(a.hamuje && !a.dnf ? 0xff2a1a : 0x5a0a06);
@@ -2116,6 +2153,8 @@ function klawisz(e, w){
   else if((k = WSAD[e.code])) h = ludzie[ust.gracze>1?1:0];
   else if((k = IJKL[e.code]) && ust.gracze===3) h = ludzie[2];
   else if(e.code==='Space' && ust.gracze===1){ k='ham'; h=ludzie[0]; }
+  else if(e.code==='ShiftLeft' || e.code==='ShiftRight'){ k = 'moc'; h = ludzie[ust.gracze>1 && e.code==='ShiftLeft' ? 1 : 0]; }
+  else if(e.code==='KeyU' && ust.gracze===3){ k = 'moc'; h = ludzie[2]; }
   if(h){
     if(k==='gaz' && !e.repeat){
       if(w){ const t = performance.now(); if(t-(h.tGaz||0)<340 && h.a.typN==='motor' && stan==='jazda' && !h.a.dnf){ h.wheelie = true; if(!h.bylWheelie){ h.bylWheelie = true; komentarz('Co za popis! Motor idzie na tylne koło!'); } } h.tGaz = t; }
